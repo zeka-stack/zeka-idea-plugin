@@ -4,10 +4,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.dong4j.zeka.stack.idea.plugin.common.util.CoreEnvironment;
 import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.server.McpServerFeatures;
+import io.modelcontextprotocol.server.McpSyncServer;
 import io.modelcontextprotocol.server.McpSyncServerExchange;
 import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
 import io.modelcontextprotocol.spec.McpSchema;
 import lombok.extern.slf4j.Slf4j;
+
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.concurrent.CountDownLatch;
 
 /**
  * IntelliAI MCP Server 入口
@@ -74,10 +80,11 @@ public final class McpServerApplication {
         ListProvidersTool listProvidersTool = new ListProvidersTool();
 
         // stdio 传输: 请求/响应走 stdin/stdout(JSON-RPC 2.0), 日志必须走 stderr
+        EofAwareInputStream stdin = new EofAwareInputStream(System.in);
         StdioServerTransportProvider transportProvider =
-            new StdioServerTransportProvider(new ObjectMapper());
+            new StdioServerTransportProvider(new ObjectMapper(), stdin, System.out);
 
-        McpServer.sync(transportProvider)
+        McpSyncServer server = McpServer.sync(transportProvider)
             .serverInfo(SERVER_NAME, SERVER_VERSION)
             .capabilities(McpSchema.ServerCapabilities.builder()
                               .tools(true)
@@ -91,13 +98,45 @@ public final class McpServerApplication {
 
         log.info("IntelliAI MCP Server 已启动(name={}, tools=[generate_javadoc, generate_changelog, list_providers])",
                  SERVER_NAME);
-        // server 在后台线程监听 stdio, 主线程阻塞等待, 避免 JVM 提前退出;
-        // 客户端关闭 stdin 时进程随之结束
         try {
-            Thread.currentThread().join();
+            stdin.awaitEof();
+            server.closeGracefully();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            server.close();
             log.info("收到中断信号, MCP Server 退出");
+        }
+    }
+
+    /**
+     * 在 SDK 读到 stdin EOF 时唤醒主线程, 由主线程关闭服务. stdin 仍只由 SDK 读取.
+     */
+    private static final class EofAwareInputStream extends FilterInputStream {
+        private final CountDownLatch eof = new CountDownLatch(1);
+
+        private EofAwareInputStream(InputStream input) {
+            super(input);
+        }
+
+        private void awaitEof() throws InterruptedException {
+            eof.await();
+        }
+
+        @Override
+        public int read() throws IOException {
+            return signalOnEof(super.read());
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) throws IOException {
+            return signalOnEof(super.read(buffer, offset, length));
+        }
+
+        private int signalOnEof(int result) {
+            if (result == -1) {
+                eof.countDown();
+            }
+            return result;
         }
     }
 
