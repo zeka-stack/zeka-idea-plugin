@@ -116,8 +116,8 @@ zks-dev-helper/
 
 ```bash
 # 克隆项目
-git clone https://github.com/dong4j/zeka.stack.git
-cd zeka.stack/zeka-idea-plugin/zks-dev-helper
+git clone https://github.com/zeka-stack/zeka-idea-plugin.git
+cd zeka-idea-plugin/zks-dev-helper
 
 # 构建插件
 ./gradlew buildPlugin

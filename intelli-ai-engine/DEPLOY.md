@@ -10,7 +10,7 @@
 
 1. 进入工程目录并执行：
    ```bash
-   cd /Users/dong4j/Developer/0.Worker/opensource/zeka.stack/zeka-idea-plugin/intelli-ai-engine
+   cd /Users/dong4j/Developer/0.Worker/opensource/idea/zeka-idea-plugin/intelli-ai-engine
    bash deploy.sh -v 1.0.1
    ```
 2. 参数说明：

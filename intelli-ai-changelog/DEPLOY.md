@@ -10,7 +10,7 @@
 
 1. 在仓库根目录执行：
    ```bash
-   cd /Users/dong4j/Developer/0.Worker/opensource/zeka.stack/zeka-idea-plugin/intelli-ai-changelog
+   cd /Users/dong4j/Developer/0.Worker/opensource/idea/zeka-idea-plugin/intelli-ai-changelog
    bash deploy.sh -v 1.0.1
    ```
 2. 常用参数：

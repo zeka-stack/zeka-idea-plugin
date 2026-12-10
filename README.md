@@ -691,7 +691,7 @@ includes/
 开发时只能编辑工作区路径内的文件:
 
 ```
-/Users/dong4j/Developer/0.Worker/opensource/zeka.stack/zeka-idea-plugin/
+/Users/dong4j/Developer/0.Worker/opensource/idea/zeka-idea-plugin/
 ```
 
 无法编辑此路径之外的文件。
