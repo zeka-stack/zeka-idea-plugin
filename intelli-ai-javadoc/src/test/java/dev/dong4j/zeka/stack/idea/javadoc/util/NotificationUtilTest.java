@@ -9,19 +9,16 @@ import com.intellij.openapi.project.Project;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
 
 import dev.dong4j.zeka.stack.idea.javadoc.PluginContents;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -89,11 +86,7 @@ public class NotificationUtilTest {
 
             NotificationUtil.showInfo(mockProject, "测试内容");
 
-            verify(mockNotificationGroup).createNotification(
-                eq("测试标题"),
-                eq("测试内容"),
-                eq(NotificationType.INFORMATION)
-                                                            );
+            verify(mockNotificationGroup).createNotification(PluginContents.PLUGIN_NAME, "测试内容", NotificationType.INFORMATION);
             verify(mockNotification).notify(mockProject);
         }
     }
@@ -121,10 +114,7 @@ public class NotificationUtilTest {
 
             NotificationUtil.showWarning(mockProject, "警告内容");
 
-            verify(mockNotificationGroup).createNotification(
-                eq("警告内容"),
-                eq(NotificationType.WARNING)
-                                                            );
+            verify(mockNotificationGroup).createNotification(PluginContents.PLUGIN_NAME, "警告内容", NotificationType.WARNING);
             verify(mockNotification).notify(mockProject);
         }
     }
@@ -152,161 +142,60 @@ public class NotificationUtilTest {
 
             NotificationUtil.showError(mockProject, "错误内容");
 
-            verify(mockNotificationGroup).createNotification(
-                eq("错误内容"),
-                eq(NotificationType.ERROR)
-                                                            );
+            verify(mockNotificationGroup).createNotification(PluginContents.PLUGIN_NAME, "错误内容", NotificationType.ERROR);
             verify(mockNotification).notify(mockProject);
         }
     }
 
     /**
-     * 测试完成通知功能, 包含失败情况
-     * <p>
-     * 测试场景: 当生成 Javadoc 时存在成功, 失败和跳过的测试用例
-     * 预期结果: 通知内容应包含成功, 失败和跳过的数量, 并且通知类型应为 WARNING
-     * <p>
-     * 该测试模拟了 NotificationGroupManager 和相关对象的行为, 验证通知内容是否正确
-     * 通过断言内容中包含 "完成: 5","失败: 2","跳过: 1" 以及通知类型为 WARNING 来确保功能正确
+     * 验证部分任务失败时，完成状态回调不会查询通知组。
      */
     @Test
-    @DisplayName("测试完成通知 - 有失败")
+    @DisplayName("部分任务失败时不发送完成通知")
     void testNotifyCompletion_withFailures() {
-        try (MockedStatic<NotificationGroupManager> mockedStatic =
-                 mockStatic(NotificationGroupManager.class)) {
+        try (MockedStatic<NotificationGroupManager> mockedStatic = mockStatic(NotificationGroupManager.class)) {
+            NotificationUtil.notifyTargetCompletion(mockProject, "UserService.java", 5, 2, 1);
 
-            mockedStatic.when(NotificationGroupManager::getInstance)
-                .thenReturn(mockGroupManager);
-            when(mockGroupManager.getNotificationGroup(anyString()))
-                .thenReturn(mockNotificationGroup);
-            when(mockNotificationGroup.createNotification(anyString(), anyString(), any(NotificationType.class)))
-                .thenReturn(mockNotification);
-
-            ArgumentCaptor<String> contentCaptor = ArgumentCaptor.forClass(String.class);
-            ArgumentCaptor<NotificationType> typeCaptor = ArgumentCaptor.forClass(NotificationType.class);
-
-            verify(mockNotificationGroup).createNotification(
-                eq("Javadoc 生成完成"),
-                contentCaptor.capture(),
-                typeCaptor.capture()
-                                                            );
-
-            String content = contentCaptor.getValue();
-            assertThat(content).contains("完成: 5");
-            assertThat(content).contains("失败: 2");
-            assertThat(content).contains("跳过: 1");
-
-            // 有失败时应该是 WARNING
-            assertThat(typeCaptor.getValue()).isEqualTo(NotificationType.WARNING);
+            mockedStatic.verifyNoInteractions();
         }
     }
 
     /**
-     * 测试完成通知功能, 验证在所有操作成功时通知类型是否正确
-     * <p>
-     * 测试场景: 模拟 NotificationGroupManager 和其相关对象, 确保在调用 notifyCompletion 方法时,
-     * 创建的通知类型为 INFORMATION.
-     * <p>
-     * 预期结果: 捕获到的 NotificationType 应等于 NotificationType.INFORMATION.
-     * <p>
-     * 依赖对象:mockGroupManager,mockNotificationGroup,mockNotification
-     * <p>
-     * 注意: 使用了 MockedStatic 来模拟静态方法 getInstance, 确保测试环境隔离.
+     * 验证所有任务成功时，完成状态回调不会查询通知组。
      */
     @Test
-    @DisplayName("测试完成通知 - 全部成功")
+    @DisplayName("全部成功时不发送完成通知")
     void testNotifyCompletion_allSuccess() {
-        try (MockedStatic<NotificationGroupManager> mockedStatic =
-                 mockStatic(NotificationGroupManager.class)) {
+        try (MockedStatic<NotificationGroupManager> mockedStatic = mockStatic(NotificationGroupManager.class)) {
+            NotificationUtil.notifyTargetCompletion(mockProject, "UserService.java", 5, 0, 0);
 
-            mockedStatic.when(NotificationGroupManager::getInstance)
-                .thenReturn(mockGroupManager);
-            when(mockGroupManager.getNotificationGroup(anyString()))
-                .thenReturn(mockNotificationGroup);
-            when(mockNotificationGroup.createNotification(anyString(), anyString(), any(NotificationType.class)))
-                .thenReturn(mockNotification);
-
-            ArgumentCaptor<NotificationType> typeCaptor = ArgumentCaptor.forClass(NotificationType.class);
-
-            verify(mockNotificationGroup).createNotification(
-                eq("Javadoc 生成完成"),
-                anyString(),
-                typeCaptor.capture()
-                                                            );
-
-            // 没有失败时应该是 INFORMATION
-            assertThat(typeCaptor.getValue()).isEqualTo(NotificationType.INFORMATION);
+            mockedStatic.verifyNoInteractions();
         }
     }
 
     /**
-     * 测试完成通知功能
-     * <p>
-     * 测试场景: 当没有完成任何任务时
-     * 预期结果: 应创建标题为「Javadoc 生成完成」且类型为 {@link NotificationType#WARNING} 的通知
+     * 验证所有任务均被跳过时，完成状态回调不会查询通知组。
      */
     @Test
-    @DisplayName("测试完成通知 - 没有完成任何任务")
+    @DisplayName("没有完成任何任务时不发送完成通知")
     void testNotifyCompletion_noCompleted() {
-        try (MockedStatic<NotificationGroupManager> mockedStatic =
-                 mockStatic(NotificationGroupManager.class)) {
+        try (MockedStatic<NotificationGroupManager> mockedStatic = mockStatic(NotificationGroupManager.class)) {
+            NotificationUtil.notifyTargetCompletion(mockProject, "UserService.java", 0, 0, 5);
 
-            mockedStatic.when(NotificationGroupManager::getInstance)
-                .thenReturn(mockGroupManager);
-            when(mockGroupManager.getNotificationGroup(anyString()))
-                .thenReturn(mockNotificationGroup);
-            when(mockNotificationGroup.createNotification(anyString(), anyString(), any(NotificationType.class)))
-                .thenReturn(mockNotification);
-
-            ArgumentCaptor<NotificationType> typeCaptor = ArgumentCaptor.forClass(NotificationType.class);
-
-            verify(mockNotificationGroup).createNotification(
-                eq("Javadoc 生成完成"),
-                anyString(),
-                typeCaptor.capture()
-                                                            );
-
-            // 没有完成任何任务时应该是 WARNING
-            assertThat(typeCaptor.getValue()).isEqualTo(NotificationType.WARNING);
+            mockedStatic.verifyNoInteractions();
         }
     }
 
     /**
-     * 测试通知目标完成功能
-     * <p>
-     * 测试场景: 模拟通知组管理器和通知组对象, 验证通知内容是否正确生成
-     * 预期结果: 通知内容应包含指定的文件名, 完成数, 失败数和跳过数
-     * <p>
-     * 该测试需要使用 Mockito 的 mockStatic 方法模拟静态方法调用, 并验证通知内容是否符合预期
+     * 验证传入具体文件名时，完成状态回调不会查询通知组。
      */
     @Test
-    @DisplayName("测试目标完成通知")
+    @DisplayName("指定文件时不发送目标完成通知")
     void testNotifyTargetCompletion() {
-        try (MockedStatic<NotificationGroupManager> mockedStatic =
-                 mockStatic(NotificationGroupManager.class)) {
-
-            mockedStatic.when(NotificationGroupManager::getInstance)
-                .thenReturn(mockGroupManager);
-            when(mockGroupManager.getNotificationGroup(anyString()))
-                .thenReturn(mockNotificationGroup);
-            when(mockNotificationGroup.createNotification(anyString(), anyString(), any(NotificationType.class)))
-                .thenReturn(mockNotification);
-
+        try (MockedStatic<NotificationGroupManager> mockedStatic = mockStatic(NotificationGroupManager.class)) {
             NotificationUtil.notifyTargetCompletion(mockProject, "UserService.java", 3, 1, 0);
 
-            ArgumentCaptor<String> contentCaptor = ArgumentCaptor.forClass(String.class);
-
-            verify(mockNotificationGroup).createNotification(
-                eq("Javadoc 生成完成"),
-                contentCaptor.capture(),
-                any(NotificationType.class)
-                                                            );
-
-            String content = contentCaptor.getValue();
-            assertThat(content).contains("UserService.java");
-            assertThat(content).contains("完成: 3");
-            assertThat(content).contains("失败: 1");
-            assertThat(content).contains("跳过: 0");
+            mockedStatic.verifyNoInteractions();
         }
     }
 
@@ -364,21 +253,12 @@ public class NotificationUtilTest {
 
             NotificationUtil.showError(mockProject, "API 调用失败");
 
-            verify(mockNotificationGroup).createNotification(
-                eq("IntelliAI Javadoc - 错误"),
-                eq("API 调用失败"),
-                eq(NotificationType.ERROR)
-                                                            );
+            verify(mockNotificationGroup).createNotification(PluginContents.PLUGIN_NAME, "API 调用失败", NotificationType.ERROR);
         }
     }
 
     /**
-     * 测试通知索引中功能
-     * <p>
-     * 测试场景: 模拟通知组管理器和通知组对象, 验证在项目索引过程中是否生成正确的通知内容
-     * 预期结果: 通知内容应包含“不可用”和“索引中”关键词
-     * <p>
-     * 说明: 该测试使用 Mockito 框架进行模拟, 验证通知内容是否符合预期
+     * 验证索引中警告使用当前语言的索引提示文案。
      */
     @Test
     @DisplayName("测试索引中通知")
@@ -395,17 +275,9 @@ public class NotificationUtilTest {
 
             NotificationUtil.notifyIndexing(mockProject);
 
-            ArgumentCaptor<String> contentCaptor = ArgumentCaptor.forClass(String.class);
-
-            verify(mockNotificationGroup).createNotification(
-                eq(PluginContents.PLUGIN_NAME),
-                contentCaptor.capture(),
-                eq(NotificationType.WARNING)
-                                                            );
-
-            String content = contentCaptor.getValue();
-            assertThat(content).contains("不可用");
-            assertThat(content).contains("索引中");
+            verify(mockNotificationGroup).createNotification(PluginContents.PLUGIN_NAME,
+                                                             JavadocBundle.message("notification.indexing.warning"),
+                                                             NotificationType.WARNING);
         }
     }
 
@@ -439,57 +311,17 @@ public class NotificationUtilTest {
     }
 
     /**
-     * 测试 {@link NotificationUtil#notifyTargetCompletion(Project, String, int, int, int)} 方法在不同状态组合下的通知类型判断.
-     * <p>
-     * 测试场景:
-     * <ul>
-     *   <li> 目标完成度 5, 已完成任务 2, 未完成任务 1, 期望生成 {@link NotificationType#WARNING} 通知.</li>
-     *   <li> 目标完成度 5, 已完成任务 0, 未完成任务 1, 期望生成 {@link NotificationType#INFORMATION} 通知.</li>
-     *   <li> 目标完成度 0, 已完成任务 0, 未完成任务 5, 期望生成 {@link NotificationType#WARNING} 通知.</li>
-     * </ul>
-     * <p>
-     * 预期结果:
-     * 对每种参数组合, 调用 {@link NotificationGroupManager#createNotification(String, String, NotificationType)} 时传入的 {@link NotificationType}
-     * 与上述期望一致.
+     * 验证连续收到不同目标的完成状态时，回调不会查询通知组。
      */
     @Test
-    @DisplayName("测试目标完成通知 - 不同的状态组合")
+    @DisplayName("连续收到不同目标的完成状态时不发送通知")
     void testNotifyTargetCompletion_differentStatusCombinations() {
-        try (MockedStatic<NotificationGroupManager> mockedStatic =
-                 mockStatic(NotificationGroupManager.class)) {
-
-            mockedStatic.when(NotificationGroupManager::getInstance)
-                .thenReturn(mockGroupManager);
-            when(mockGroupManager.getNotificationGroup(anyString()))
-                .thenReturn(mockNotificationGroup);
-            when(mockNotificationGroup.createNotification(anyString(), anyString(), any(NotificationType.class)))
-                .thenReturn(mockNotification);
-
-            // 测试有失败的情况
+        try (MockedStatic<NotificationGroupManager> mockedStatic = mockStatic(NotificationGroupManager.class)) {
             NotificationUtil.notifyTargetCompletion(mockProject, "Test1", 5, 2, 1);
-            ArgumentCaptor<NotificationType> typeCaptor1 = ArgumentCaptor.forClass(NotificationType.class);
-            verify(mockNotificationGroup).createNotification(anyString(), anyString(), typeCaptor1.capture());
-            assertThat(typeCaptor1.getValue()).isEqualTo(NotificationType.WARNING);
-
-            reset(mockNotificationGroup);
-            when(mockNotificationGroup.createNotification(anyString(), anyString(), any(NotificationType.class)))
-                .thenReturn(mockNotification);
-
-            // 测试全部成功的情况
             NotificationUtil.notifyTargetCompletion(mockProject, "Test2", 5, 0, 1);
-            ArgumentCaptor<NotificationType> typeCaptor2 = ArgumentCaptor.forClass(NotificationType.class);
-            verify(mockNotificationGroup).createNotification(anyString(), anyString(), typeCaptor2.capture());
-            assertThat(typeCaptor2.getValue()).isEqualTo(NotificationType.INFORMATION);
-
-            reset(mockNotificationGroup);
-            when(mockNotificationGroup.createNotification(anyString(), anyString(), any(NotificationType.class)))
-                .thenReturn(mockNotification);
-
-            // 测试没有完成任何任务的情况
             NotificationUtil.notifyTargetCompletion(mockProject, "Test3", 0, 0, 5);
-            ArgumentCaptor<NotificationType> typeCaptor3 = ArgumentCaptor.forClass(NotificationType.class);
-            verify(mockNotificationGroup).createNotification(anyString(), anyString(), typeCaptor3.capture());
-            assertThat(typeCaptor3.getValue()).isEqualTo(NotificationType.WARNING);
+
+            mockedStatic.verifyNoInteractions();
         }
     }
 }

@@ -12,6 +12,17 @@ val engineVersion: String = providers.gradleProperty("engineVersion").get()
 val coreVersion: String = providers.gradleProperty("coreVersion").get()
 val platformVersion = providers.gradleProperty("platformVersion")
 
+// 单独解析 core 的运行时 JAR，供打包时筛选领域条目。
+val coreJar by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+    }
+}
+
 /**
  * 平台版本是否不低于指定主次版本.
  * 不能用 startsWith("2026.2"): 2026.3 不会命中.
@@ -114,12 +125,13 @@ dependencies {
     // 本地开发时，运行时依赖由 localPlugin + prepareSandbox 安装的 engine 插件满足
     compileOnly("dev.dong4j.zeka.stack:intelli-ai-engine:$engineVersion")
 
-    // 纯 JVM 核心库: engine 的 api 依赖, 编译期类由 core 提供; 运行时由 engine 插件 zip 携带
+    // Changelog 领域类随本插件打包，其余 core 类型由 Engine 在运行时提供。
     compileOnly("dev.dong4j.zeka.stack:intelli-ai-core:$coreVersion")
+    add(coreJar.name, "dev.dong4j.zeka.stack:intelli-ai-core:$coreVersion")
 
     // Idea Plugin Common 库依赖（本地库，打包时需要包含）
     implementation("dev.dong4j.zeka.stack:idea-plugin-kit:$kitVersion") {
-        // core 统一由 engine 加载，避免不同插件产生同名但不兼容的类型。
+        // 共享 core API 由 Engine 加载，避免插件间的类型冲突。
         exclude(group = "dev.dong4j.zeka.stack", module = "intelli-ai-core")
     }
 
@@ -156,6 +168,27 @@ tasks {
     withType<JavaCompile> {
         sourceCompatibility = javaVersion
         targetCompatibility = javaVersion
+    }
+
+    jar {
+        // 等待 included build 产出 core JAR，CopySpec 跟踪归档输入。
+        dependsOn(coreJar)
+        from(zipTree(coreJar.elements.map { it.single().asFile })) {
+            include(
+                "dev/dong4j/zeka/stack/idea/plugin/common/changelog/**/*.class",
+                "prompts/changelog-system-prompt.txt",
+                "prompts/changelog-user-prompt.txt",
+                "prompts/daily-report-user-prompt.txt",
+                "prompts/weekly-report-user-prompt.txt",
+                "prompts/commit-message-user-prompt.txt",
+                "prompts/commit-message-system-prompt.txt",
+                "prompts/git-cliff-config.toml",
+                "prompts/release-log-user-prompt.txt"
+            )
+            includeEmptyDirs = false
+        }
+        isPreserveFileTimestamps = false
+        isReproducibleFileOrder = true
     }
 
     signPlugin {

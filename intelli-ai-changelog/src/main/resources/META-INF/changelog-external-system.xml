@@ -1,0 +1,3 @@
+<idea-plugin>
+    <!-- External System 可用时将其加入插件的类加载依赖。 -->
+</idea-plugin>

@@ -3,12 +3,11 @@
  */
 package dev.dong4j.zeka.stack.idea.plugin.common.ai.provider.openai;
 
-import com.intellij.openapi.project.Project;
-
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import dev.dong4j.zeka.stack.idea.plugin.common.ai.AIConsoleLogger;
 import dev.dong4j.zeka.stack.idea.plugin.common.ai.AIProviderType;
 import dev.dong4j.zeka.stack.idea.plugin.common.ai.AIServiceFactory;
 import dev.dong4j.zeka.stack.idea.plugin.common.ai.provider.AIServiceProvider;
@@ -18,7 +17,9 @@ import dev.dong4j.zeka.stack.idea.plugin.common.config.AIRuntimeSettings;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.mockito.MockMakers.PROXY;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.withSettings;
 
 /**
  * OrcaRouter 提供商测试
@@ -30,6 +31,8 @@ import static org.mockito.Mockito.mock;
  * @since 1.0.0
  */
 class OrcaRouterProviderTest {
+    // 日志接口用代理模拟即可，无需改写 Java 21 字节码。
+    private static final AIConsoleLogger LOGGER = mock(AIConsoleLogger.class, withSettings().mockMaker(PROXY));
 
     /**
      * OpenAI 文本模型与缺少元数据的兼容条目应保留，明确的 Anthropic-only / image-only 模型应排除。
@@ -79,7 +82,7 @@ class OrcaRouterProviderTest {
     @Test
     void shouldCreateDedicatedProviderFromFactory() {
         AIProviderConfig config = createConfig();
-        AIServiceProvider provider = AIServiceFactory.createProvider(mock(Project.class), config);
+        AIServiceProvider provider = AIServiceFactory.createProvider(LOGGER, config);
 
         assertInstanceOf(OrcaRouterProvider.class, provider);
     }
@@ -87,7 +90,7 @@ class OrcaRouterProviderTest {
     /** 构造测试 Provider，避免测试依赖网络与 IDE 项目状态。 */
     private static OrcaRouterProvider createProvider() {
         AIProviderConfig config = createConfig();
-        return new OrcaRouterProvider(mock(Project.class), config, new AIModelParameters(), new AIRuntimeSettings());
+        return new OrcaRouterProvider(LOGGER, config, new AIModelParameters(), new AIRuntimeSettings());
     }
 
     /** 创建与枚举默认值一致的 OrcaRouter 配置。 */

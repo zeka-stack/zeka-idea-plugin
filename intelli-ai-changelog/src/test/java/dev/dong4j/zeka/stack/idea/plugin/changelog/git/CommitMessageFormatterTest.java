@@ -2,6 +2,8 @@ package dev.dong4j.zeka.stack.idea.plugin.changelog.git;
 
 import org.junit.jupiter.api.Test;
 
+import dev.dong4j.zeka.stack.idea.plugin.common.changelog.git.CommitMessageFormatter;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**

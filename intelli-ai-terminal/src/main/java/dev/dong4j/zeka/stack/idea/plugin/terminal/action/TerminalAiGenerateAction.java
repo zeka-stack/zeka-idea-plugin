@@ -103,7 +103,7 @@ public class TerminalAiGenerateAction extends com.intellij.openapi.project.DumbA
 
         TerminalView terminalView = getTerminalView(e);
         JBTerminalWidget jbWidget = e.getData(JBTerminalWidget.TERMINAL_DATA_KEY);
-        TerminalShellType shellType = TerminalShellDetector.detect(terminalView, jbWidget);
+        TerminalShellType shellType = TerminalShellDetector.detect();
         log.debug("Terminal view: {}, JBTerminalWidget: {}", terminalView != null, jbWidget != null);
         if (terminalView == null && jbWidget == null) {
             log.debug("No terminal found, skipping action");
@@ -390,7 +390,7 @@ public class TerminalAiGenerateAction extends com.intellij.openapi.project.DumbA
         if (terminalView == null && widget == null) {
             return TerminalAiTabClaimPolicy.shouldClaimTab(true, false, null);
         }
-        TerminalShellType shellType = TerminalShellDetector.detect(terminalView, widget);
+        TerminalShellType shellType = TerminalShellDetector.detect();
         String input = terminalView != null
                        ? getCurrentInput(terminalView, settings, shellType)
                        : getCurrentInput(widget, settings, shellType);

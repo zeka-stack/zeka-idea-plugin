@@ -5,6 +5,7 @@ import dev.dong4j.zeka.stack.idea.plugin.common.changelog.model.CodeDiff;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vcs.changes.Change;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.vfs.VirtualFileManager;
 import git4idea.repo.GitRepository;
 import git4idea.repo.GitRepositoryManager;
 
@@ -70,7 +71,9 @@ public class ChangelogGitService extends dev.dong4j.zeka.stack.idea.plugin.commo
     protected @Nullable String resolveBranchFromEnvironment() {
         try {
             GitRepositoryManager manager = GitRepositoryManager.getInstance(project);
-            GitRepository repository = manager.getRepositoryForRoot(project.getBaseDir());
+            // IDE 与 JGit 使用同一个项目路径，优先匹配该路径对应的仓库根。
+            VirtualFile baseDir = VirtualFileManager.getInstance().findFileByNioPath(getBasePath());
+            GitRepository repository = manager.getRepositoryForRoot(baseDir);
             if (repository == null) {
                 var repositories = manager.getRepositories();
                 if (repositories.isEmpty()) {

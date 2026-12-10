@@ -11,6 +11,7 @@ import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileEditor.FileEditorManager;
+import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.LocalFileSystem;
@@ -821,7 +822,7 @@ final class AIChatMessageHandler {
         if (file == null) {
             return;
         }
-        FileEditorManager.getInstance(project).openFile(file, true);
+        new OpenFileDescriptor(project, file).navigateInEditor(project, true);
     }
 
     /**

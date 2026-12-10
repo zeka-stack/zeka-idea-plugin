@@ -1,6 +1,7 @@
 package dev.dong4j.zeka.stack.idea.javadoc.task;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -27,9 +28,10 @@ public class TaskExecutorProviderStatisticsUITest {
     /**
      * 测试显示统计信息弹出框
      * <p>
-     * 创建模拟的统计数据，然后显示弹出框
+     * 弹出框需要手动关闭，仅在显式设置 {@code JAVADOC_MANUAL_UI=true} 时运行。
      */
     @Test
+    @EnabledIfEnvironmentVariable(named = "JAVADOC_MANUAL_UI", matches = "true")
     public void testShowProviderStatisticsDialog() throws Exception {
         // 创建模拟的统计数据
         Map<String, MockProviderStatistics> providerStats = createMockStatistics();

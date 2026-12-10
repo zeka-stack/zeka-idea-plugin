@@ -1,12 +1,10 @@
 package dev.dong4j.zeka.stack.idea.javadoc.action;
 
-import com.intellij.ide.HelpTooltip;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.PlatformDataKeys;
-import com.intellij.openapi.actionSystem.Shortcut;
-import com.intellij.openapi.actionSystem.impl.ActionButton;
+import com.intellij.openapi.actionSystem.ex.TooltipDescriptionProvider;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.MessageType;
@@ -48,7 +46,7 @@ import lombok.extern.slf4j.Slf4j;
  * @since 1.0.0
  */
 @Slf4j
-public class GenerateJavadocForCommitAction extends AnAction {
+public class GenerateJavadocForCommitAction extends AnAction implements TooltipDescriptionProvider {
 
     /**
      * 更新动作状态
@@ -74,16 +72,10 @@ public class GenerateJavadocForCommitAction extends AnAction {
             return;
         }
 
-        // 设置按钮文本和图标
-        String description = JavadocBundle.message("commit.action.description");
-        e.getPresentation().setText("");
-        e.getPresentation().setDescription(description);
+        // 提交工具栏根据 Presentation 渲染提示标题和描述。
+        e.getPresentation().setText(JavadocBundle.message("commit.action.text"));
+        e.getPresentation().setDescription(JavadocBundle.message("commit.action.description"));
         e.getPresentation().setIcon(AIJicons.AIJ_16);
-        e.getPresentation().putClientProperty(ActionButton.CUSTOM_HELP_TOOLTIP,
-                                              new HelpTooltip()
-                                                  .setDescription(description)
-                                                  .setShortcut(getFirstShortcut())
-                                                  .setTitle(JavadocBundle.message("commit.action.text")));
 
         e.getPresentation().setEnabled(true);
         e.getPresentation().setVisible(true);
@@ -99,17 +91,6 @@ public class GenerateJavadocForCommitAction extends AnAction {
     @Override
     public @NotNull ActionUpdateThread getActionUpdateThread() {
         return ActionUpdateThread.BGT;
-    }
-
-    /**
-     * 获取快捷键集合中的第一个快捷键
-     * <p> 从当前动作的快捷键集合中返回第一个快捷键, 如果集合为空则返回 null.
-     *
-     * @return 第一个快捷键, 如果无快捷键则返回 null
-     */
-    private Shortcut getFirstShortcut() {
-        Shortcut[] shortcuts = getShortcutSet().getShortcuts();
-        return shortcuts.length > 0 ? shortcuts[0] : null;
     }
 
     /**

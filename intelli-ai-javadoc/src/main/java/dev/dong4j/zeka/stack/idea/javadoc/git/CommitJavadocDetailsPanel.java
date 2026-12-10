@@ -290,7 +290,8 @@ public final class CommitJavadocDetailsPanel implements Disposable {
             tasksByFile.computeIfAbsent(location.file, key -> new ArrayList<>()).add(location);
         }
 
-        VirtualFile baseDir = project.getBaseDir();
+        String basePath = project.getBasePath();
+        VirtualFile baseDir = basePath == null ? null : LocalFileSystem.getInstance().findFileByPath(basePath);
         List<Map.Entry<VirtualFile, List<TaskLocation>>> entries = new ArrayList<>(tasksByFile.entrySet());
         entries.sort((left, right) -> {
             String leftPath = getRelativePath(baseDir, left.getKey());

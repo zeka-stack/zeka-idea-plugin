@@ -286,14 +286,17 @@ public class DocumentationTaskTest {
      * 测试场景：当元素类型为 METHOD 且代码为短代码时
      * 预期结果：应返回 "short code..." 作为元素名称
      * <p>
-     * 注意：该测试依赖 mockElement 对象和 TEST_FILE_PATH 路径的正确配置
+     * 显示名称来自 {@link PsiElement#getText()}，因此为该用例单独设置元素文本。
      */
     @Test
     @DisplayName("测试获取元素显示名称 - 短代码")
     void testGetElementName_shortCode() {
+        String shortCode = "short code";
+        when(mockElement.getText()).thenReturn(shortCode);
+
         DocumentationTask shortTask = new DocumentationTask(
             mockElement,
-            "short code",
+            shortCode,
             DocumentationTask.TaskType.METHOD,
             TEST_FILE_PATH
         );

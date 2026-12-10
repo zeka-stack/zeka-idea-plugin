@@ -93,6 +93,7 @@ public final class TerminalContextService implements com.intellij.openapi.Dispos
      */
     @NotNull
     public ContextInfo collectContext(@Nullable TerminalView terminalView) {
+        // 253 尚未提供 workingDirectoryFlow，仍使用该版本的 API 获取终端当前目录。
         String currentDirectory = terminalView != null ? terminalView.getCurrentDirectory() : null;
         VirtualFile currentDir = resolveDirectory(currentDirectory);
         VirtualFile projectRoot = resolveProjectRoot(project.getBasePath());

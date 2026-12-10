@@ -7,6 +7,7 @@ import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.Separator;
 import com.intellij.openapi.actionSystem.SplitButtonAction;
+import com.intellij.openapi.actionSystem.ex.TooltipDescriptionProvider;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import dev.dong4j.zeka.stack.idea.plugin.changelog.service.GenerateCommitMessageService;
@@ -35,7 +36,7 @@ import java.util.List;
  * @date 2026.01.18
  * @since 1.0.0
  */
-public class GenerateCommitMessageSplitAction extends SplitButtonAction implements DumbAware {
+public class GenerateCommitMessageSplitAction extends SplitButtonAction implements DumbAware, TooltipDescriptionProvider {
     /** 主按钮行为服务 */
     private final GenerateCommitMessageService service = GenerateCommitMessageService.getInstance();
 

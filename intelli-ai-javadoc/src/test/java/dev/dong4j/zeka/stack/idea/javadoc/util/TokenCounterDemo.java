@@ -1,6 +1,7 @@
 package dev.dong4j.zeka.stack.idea.javadoc.util;
 
-import dev.dong4j.zeka.stack.idea.javadoc.util.TokenCounter.TokenStats;
+import dev.dong4j.zeka.stack.idea.plugin.common.javadoc.util.TokenCounter;
+import dev.dong4j.zeka.stack.idea.plugin.common.javadoc.util.TokenCounter.TokenStats;
 
 /**
  * TokenCounter 演示程序

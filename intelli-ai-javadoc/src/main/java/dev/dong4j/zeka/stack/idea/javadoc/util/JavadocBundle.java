@@ -12,9 +12,8 @@ import java.util.function.Supplier;
 /**
  * Javadoc 国际化资源绑定类
  * <p>
- * 继承自 DynamicBundle, 用于管理 Javadoc 相关的国际化消息资源.
+ * 通过 DynamicBundle 管理 Javadoc 相关的国际化消息资源.
  * 提供静态方法来获取本地化的消息字符串, 支持参数替换和延迟加载功能.
- * 该类采用单例模式, 确保资源的统一管理和高效访问.
  *
  * @author zeka.stack.team
  * @version 1.0.0
@@ -22,33 +21,16 @@ import java.util.function.Supplier;
  * @date 2025.11.30
  * @since 1.0.0
  */
-public class JavadocBundle extends DynamicBundle {
+public final class JavadocBundle {
 
     /** 消息资源包名称, 用于加载国际化消息 */
     @NonNls
     private static final String BUNDLE = "messages.AIJBundle";
 
-    /**
-     * 单例实例
-     *
-     * <p>JavaDocBundle 的全局唯一实例.
-     * 采用饿汉式单例模式, 线程安全.
-     *
-     * @see #message(String, Object...)
-     * @see #messagePointer(String, Object...)
-     */
-    private static final JavadocBundle INSTANCE = new JavadocBundle();
+    /** 通过插件类加载器定位本地化资源. */
+    private static final DynamicBundle INSTANCE = new DynamicBundle(JavadocBundle.class, BUNDLE);
 
-    /**
-     * 私有构造函数
-     *
-     * <p> 初始化 DynamicBundle, 加载指定的资源包.
-     * 防止外部直接实例化, 确保单例模式.
-     *
-     * @see DynamicBundle#DynamicBundle(String)
-     */
     private JavadocBundle() {
-        super(BUNDLE);
     }
 
     /**

@@ -1,11 +1,9 @@
 package dev.dong4j.zeka.stack.idea.plugin.changelog.service;
 
 import com.intellij.icons.AllIcons;
-import com.intellij.ide.HelpTooltip;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.PlatformDataKeys;
-import com.intellij.openapi.actionSystem.impl.ActionButton;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
@@ -110,15 +108,11 @@ public final class GenerateCommitMessageService {
             e.getPresentation().setText(text);
             e.getPresentation().setDescription(text);
             e.getPresentation().setIcon(AllIcons.Process.Stop);
-            e.getPresentation().putClientProperty(ActionButton.CUSTOM_HELP_TOOLTIP, null);
         } else {
-            String title = ChangelogBundle.message("commit.action.text");
-            String description = ChangelogBundle.message("commit.action.description");
-            e.getPresentation().setText("");
-            e.getPresentation().setDescription(description);
+            // 提交工具栏根据 Presentation 渲染提示标题和描述。
+            e.getPresentation().setText(ChangelogBundle.message("commit.action.text"));
+            e.getPresentation().setDescription(ChangelogBundle.message("commit.action.description"));
             e.getPresentation().setIcon(ChangelogIcons.CHANGELOG_16);
-            e.getPresentation().putClientProperty(ActionButton.CUSTOM_HELP_TOOLTIP,
-                                                  new HelpTooltip().setTitle(title).setDescription(description));
         }
 
         e.getPresentation().setEnabled(true);

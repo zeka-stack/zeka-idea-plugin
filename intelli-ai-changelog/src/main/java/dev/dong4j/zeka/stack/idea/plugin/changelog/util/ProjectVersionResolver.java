@@ -9,6 +9,7 @@ import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -248,57 +249,48 @@ public final class ProjectVersionResolver {
     @Nullable
     private static String resolveFromGradlePlugin(@NotNull Project project) {
         try {
-            // 检查 Gradle 插件是否可用
-            Class<?> externalSystemManagerClass = Class.forName(
-                "com.intellij.openapi.externalSystem.service.project.manage.ExternalProjectsManager"
-                                                               );
-            Object externalProjectsManager = externalSystemManagerClass
-                .getMethod("getInstance", Project.class)
-                .invoke(null, project);
-
-            if (externalProjectsManager == null) {
-                return null;
-            }
-
-            // 获取 Gradle 项目设置
-            Class<?> projectDataManagerClass = Class.forName(
-                "com.intellij.openapi.externalSystem.service.project.ProjectDataManager"
-                                                            );
-            Object projectDataManager = projectDataManagerClass
-                .getMethod("getInstance")
-                .invoke(null);
-
-            if (projectDataManager == null) {
-                return null;
-            }
-
-            // ProjectSystemId 属于 2026.3 拆出的 externalSystem 模块, 不能出现在本类常量池里.
-            Class<?> projectSystemIdClass = Class.forName(
-                "com.intellij.openapi.externalSystem.model.ProjectSystemId");
-            Object gradleSystemId = projectSystemIdClass.getConstructor(String.class).newInstance("GRADLE");
             String externalProjectPath = getExternalProjectPath(project);
             if (externalProjectPath == null || externalProjectPath.isEmpty()) {
                 return null;
             }
 
-            Object projectData = projectDataManagerClass
-                .getMethod("getExternalProjectData", Project.class, projectSystemIdClass, String.class)
-                .invoke(projectDataManager, project, gradleSystemId, externalProjectPath);
-
-            if (projectData != null) {
-                // 尝试获取版本号
-                Object version = projectData.getClass()
-                    .getMethod("getVersion")
-                    .invoke(projectData);
-                if (version != null) {
-                    return version.toString();
-                }
+            // 通过反射访问可选模块，模块不可用时仍可解析构建脚本。
+            Class<?> projectDataManagerClass = Class.forName(
+                "com.intellij.openapi.externalSystem.service.project.ProjectDataManager");
+            Object projectDataManager = projectDataManagerClass.getMethod("getInstance").invoke(null);
+            if (projectDataManager == null) {
+                return null;
             }
-        } catch (Throwable e) {
-            // 2026.3 模块不可见时 Class.forName / 链接会抛 Error, 回退到直接解析 build.gradle.
+
+            Class<?> projectSystemIdClass = Class.forName("com.intellij.openapi.externalSystem.model.ProjectSystemId");
+            Object gradleSystemId = projectSystemIdClass.getConstructor(String.class).newInstance("GRADLE");
+            Method getExternalProjectData = projectDataManagerClass
+                .getMethod("getExternalProjectData", Project.class, projectSystemIdClass, String.class);
+            Object projectInfo = getExternalProjectData.invoke(projectDataManager, project, gradleSystemId, externalProjectPath);
+            if (projectInfo == null) {
+                return null;
+            }
+
+            // 使用公开声明类型读取 ExternalProjectInfo 和 DataNode，版本存放在根节点的 ProjectData 中。
+            Method getExternalProjectStructure = getExternalProjectData.getReturnType().getMethod("getExternalProjectStructure");
+            Object projectStructure = getExternalProjectStructure.invoke(projectInfo);
+            if (projectStructure == null) {
+                return null;
+            }
+
+            Object projectData = getExternalProjectStructure.getReturnType().getMethod("getData").invoke(projectStructure);
+            if (projectData == null) {
+                return null;
+            }
+
+            Class<?> projectDataClass = Class.forName("com.intellij.openapi.externalSystem.model.project.ProjectData");
+            String version = (String) projectDataClass.getMethod("getVersion").invoke(projectData);
+            // Gradle 没有设置版本时会返回 unspecified，此时继续使用原有回退。
+            return version == null || version.isBlank() || "unspecified".equals(version) ? null : version;
+        } catch (Exception | LinkageError e) {
             log.debug("Gradle 插件 API 不可用或解析失败", e);
+            return null;
         }
-        return null;
     }
 
     /**

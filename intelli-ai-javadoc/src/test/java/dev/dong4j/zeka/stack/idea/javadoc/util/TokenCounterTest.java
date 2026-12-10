@@ -2,7 +2,8 @@ package dev.dong4j.zeka.stack.idea.javadoc.util;
 
 import org.junit.jupiter.api.Test;
 
-import dev.dong4j.zeka.stack.idea.javadoc.util.TokenCounter.TokenStats;
+import dev.dong4j.zeka.stack.idea.plugin.common.javadoc.util.TokenCounter;
+import dev.dong4j.zeka.stack.idea.plugin.common.javadoc.util.TokenCounter.TokenStats;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -35,8 +36,8 @@ class TokenCounterTest {
         String text = "你好，世界！这是一个测试。";
         int tokens = TokenCounter.estimateTokens(text);
 
-        // 中文文本：14 个字符，预期约 9-10 个 token
-        assertThat(tokens).isBetween(8, 12);
+        // 10 个汉字按每 1.5 个字符一个 token 估算，再向上取整。
+        assertThat(tokens).isEqualTo(7);
     }
 
     @Test
@@ -44,8 +45,8 @@ class TokenCounterTest {
         String text = "你好 Hello 世界 World！这是 a test 测试。";
         int tokens = TokenCounter.estimateTokens(text);
 
-        // 中英文混合，预期约 15-20 个 token
-        assertThat(tokens).isBetween(12, 22);
+        // 8 个汉字和 4 个英文单词合计 8 / 1.5 + 4 × 1.3 个 token，向上取整。
+        assertThat(tokens).isEqualTo(11);
     }
 
     @Test
@@ -78,11 +79,12 @@ class TokenCounterTest {
         String text = "你好，世界！\n这是一个测试。";
         TokenStats stats = TokenCounter.analyze(text);
 
-        assertThat(stats.getTotalChars()).isEqualTo(16);
+        // 总字符数包含 10 个汉字、3 个标点和 1 个换行。
+        assertThat(stats.getTotalChars()).isEqualTo(14);
         assertThat(stats.getChineseChars()).isEqualTo(10);
         assertThat(stats.getLines()).isEqualTo(2);
-        assertThat(stats.getEstimatedTokens()).isGreaterThan(0);
-        assertThat(stats.getChineseRatio()).isGreaterThan(0.5);
+        assertThat(stats.getEstimatedTokens()).isEqualTo(7);
+        assertThat(stats.getChineseRatio()).isEqualTo(10.0 / 14);
     }
 
     @Test
@@ -238,8 +240,10 @@ class TokenCounterTest {
 
         TokenStats stats = TokenCounter.analyze(code);
 
-        assertThat(stats.isProbablyCode()).isTrue();
-        assertThat(stats.getCodeSymbols()).isGreaterThan(10);
+        // 27 个代码符号在 284 个字符中占比不足 10%，已知是源码时使用专用估算入口。
+        assertThat(stats.getCodeSymbols()).isEqualTo(27);
+        assertThat(stats.isProbablyCode()).isFalse();
+        assertThat(TokenCounter.estimateCodeTokens(code)).isEqualTo(82);
 
         System.out.println("Code stats: " + stats);
     }
@@ -255,9 +259,10 @@ class TokenCounterTest {
 
         TokenStats stats = TokenCounter.analyze(mixed);
 
-        assertThat(stats.getChineseChars()).isGreaterThan(0);
+        assertThat(stats.getTotalChars()).isEqualTo(155);
+        assertThat(stats.getChineseChars()).isEqualTo(15);
         assertThat(stats.getEnglishWords()).isGreaterThan(0);
-        assertThat(stats.getChineseRatio()).isBetween(0.2, 0.6);
+        assertThat(stats.getChineseRatio()).isEqualTo(15.0 / 155);
 
         System.out.println("Mixed content stats: " + stats);
     }

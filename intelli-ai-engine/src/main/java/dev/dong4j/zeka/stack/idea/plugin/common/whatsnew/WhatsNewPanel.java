@@ -1,11 +1,13 @@
 package dev.dong4j.zeka.stack.idea.plugin.common.whatsnew;
 
-import com.intellij.ide.util.TipUIUtil;
+import com.intellij.ui.BrowserHyperlinkListener;
 import com.intellij.ui.JBColor;
 import com.intellij.ui.ScrollPaneFactory;
 import com.intellij.util.ResourceUtil;
+import com.intellij.util.ui.HTMLEditorKitBuilder;
 import com.intellij.util.ui.JBDimension;
 import com.intellij.util.ui.JBUI;
+import com.intellij.util.ui.UIUtil;
 
 import javax.swing.*;
 import java.awt.*;
@@ -26,13 +28,8 @@ import java.util.List;
  * @since 1.0.0
  */
 public class WhatsNewPanel extends JPanel {
-    /**
-     * 浏览器组件, 用于显示 "What's New" 内容
-     *
-     * @see TipUIUtil#createBrowser()
-     */
-    @SuppressWarnings("deprecation")
-    private final TipUIUtil.Browser browser = TipUIUtil.createBrowser();
+    /** 使用 Swing 显示更新日志，面板在缺少 JCEF 的环境也能使用。 */
+    private final JEditorPane browser = new JEditorPane();
     /**
      * 提供者对象, 用于获取更新页面列表
      *
@@ -61,8 +58,12 @@ public class WhatsNewPanel extends JPanel {
      */
     public WhatsNewPanel() {
         super(new BorderLayout());
-        browser.getComponent().setBorder(JBUI.Borders.empty(8, 12));
-        var scrollPane = ScrollPaneFactory.createScrollPane(browser.getComponent(), true);
+        browser.setEditable(false);
+        browser.setBackground(UIUtil.getTextFieldBackground());
+        browser.setEditorKit(new HTMLEditorKitBuilder().withGapsBetweenParagraphs().build());
+        browser.addHyperlinkListener(BrowserHyperlinkListener.INSTANCE);
+        browser.setBorder(JBUI.Borders.empty(8, 12));
+        var scrollPane = ScrollPaneFactory.createScrollPane(browser, true);
         scrollPane.setBorder(JBUI.Borders.customLine(new JBColor(0xd9d9d9, 0x515151), 0, 0, 1, 0));
         add(scrollPane, BorderLayout.CENTER);
     }
@@ -178,7 +179,7 @@ public class WhatsNewPanel extends JPanel {
      */
     private void setInitialChangelog() {
         if (pages.isEmpty()) {
-            browser.setText("<html><body></body></html>");
+            setHtml("<html><body></body></html>");
             return;
         }
         pageIndex = 0;
@@ -210,7 +211,7 @@ public class WhatsNewPanel extends JPanel {
                 }
                 String htmlContent = ResourceUtil.loadText(stream);
                 try {
-                    browser.setText(htmlContent);
+                    setHtml(htmlContent);
                 } catch (Exception e) {
                     // Swing 的 HTML 解析器可能不支持某些 CSS 属性，显示错误消息
                     String errorHtml = "<html><body>" +
@@ -218,11 +219,17 @@ public class WhatsNewPanel extends JPanel {
                                        "<p>HTML 内容包含不支持的 CSS 属性，无法在 Swing 浏览器中正确显示。</p>" +
                                        "<p>错误信息: " + e.getMessage() + "</p>" +
                                        "</body></html>";
-                    browser.setText(errorHtml);
+                    setHtml(errorHtml);
                 }
             } catch (IOException ex) {
                 throw new IllegalStateException("Failed to load whats new page: " + fileName, ex);
             }
         }
+    }
+
+    /** 显示本页 HTML，并在翻页后回到内容开头。 */
+    private void setHtml(String html) {
+        browser.setText(html);
+        browser.setCaretPosition(0);
     }
 }

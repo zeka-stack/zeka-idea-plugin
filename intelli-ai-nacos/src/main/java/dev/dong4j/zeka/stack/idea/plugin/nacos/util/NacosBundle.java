@@ -26,7 +26,7 @@ public class NacosBundle extends DynamicBundle {
     private static final NacosBundle INSTANCE = new NacosBundle();
 
     private NacosBundle() {
-        super(BUNDLE);
+        super(NacosBundle.class, BUNDLE);
     }
 
     @NotNull

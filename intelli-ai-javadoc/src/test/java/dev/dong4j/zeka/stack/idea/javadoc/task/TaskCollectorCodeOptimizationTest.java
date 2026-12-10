@@ -1,22 +1,29 @@
 package dev.dong4j.zeka.stack.idea.javadoc.task;
 
 import com.intellij.openapi.project.Project;
+import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.codeStyle.CodeStyleManager;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mock;
+import org.mockito.MockedStatic;
+
+import java.lang.reflect.Method;
 
 import dev.dong4j.zeka.stack.idea.javadoc.settings.SettingsState;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
 
 /**
  * TaskCollector 代码优化功能测试类
  * <p>
- * 该类用于测试 TaskCollector 中的代码优化功能，包括删除空行、删除单行注释、保留 Javadoc 注释、行数截取、禁用优化以及空代码和 null 处理等场景。
- * <p>
- * 测试通过反射调用 TaskCollector 的私有方法 optimizeClassCode，验证其在不同输入情况下的行为是否符合预期。
+ * 验证类代码优化规则，以及任务提取源码时的注释清理和压缩开关。
  *
  * @author dong4j
  * @version 1.0.0
@@ -25,24 +32,24 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @DisplayName("TaskCollector 代码优化功能测试")
 class TaskCollectorCodeOptimizationTest {
-    /** 模拟的 Project 对象，用于单元测试 */
-    @Mock
+    /** 模拟项目，用于提供代码格式化服务 */
     private Project mockProject;
-    /** 设置状态信息 */
+    /** 收集器使用的实际设置对象 */
     private SettingsState settings;
     /** 任务收集器，用于收集和管理任务信息 */
     private TaskCollector taskCollector;
 
     /**
-     * 初始化测试环境，设置 SettingsState 和 TaskCollector 实例
-     * <p>
-     * 该方法在每个测试用例执行前被调用，用于初始化必要的测试对象
-     * 包括创建 SettingsState 实例和 TaskCollector 实例
+     * 构造时将应用级设置替换为当前用例的设置，避免依赖 IntelliJ 应用容器。
      */
     @BeforeEach
     void setUp() {
         settings = new SettingsState();
-        taskCollector = new TaskCollector(mockProject);
+        mockProject = mock(Project.class);
+        try (MockedStatic<SettingsState> mockedSettings = mockStatic(SettingsState.class)) {
+            mockedSettings.when(SettingsState::getInstance).thenReturn(settings);
+            taskCollector = new TaskCollector(mockProject);
+        }
     }
 
     /**
@@ -79,14 +86,14 @@ class TaskCollectorCodeOptimizationTest {
     /**
      * 测试代码优化功能 - 删除单行注释
      * <p>
-     * 测试场景：验证代码优化器能够正确删除所有单行注释，同时保留代码结构和内容不变
-     * 预期结果：优化后的代码应不包含任何单行注释，但应保留原始代码中的类定义、字段和方法
-     * <p>
-     * 注意：测试使用了一个包含多个单行注释的示例代码，用于验证删除逻辑的全面性
+     * 启用压缩后，源码提取会先优化类代码，再由 Core 预处理删除行尾注释。
+     * 验证整行和行尾注释都被删除，类定义、字段和方法体得以保留。
      */
     @Test
     @DisplayName("测试代码优化功能 - 删除单行注释")
     void testOptimizeClassCode_removeSingleLineComments() {
+        settings.enableCodeCompression = true;
+
         String originalCode = """
             public class TestClass {
                 // 这是一个测试类
@@ -99,17 +106,11 @@ class TaskCollectorCodeOptimizationTest {
             }
             """;
 
-        String optimized = invokeOptimizeClassCode(originalCode);
+        String optimized = invokeGetCodeWithComment(originalCode);
 
-        // 验证单行注释被删除
-        assertThat(optimized).doesNotContain("// 这是一个测试类");
-        assertThat(optimized).doesNotContain("// 获取名称的方法");
-        assertThat(optimized).doesNotContain("// 返回名称");
-
-        // 验证代码保留
-        assertThat(optimized).contains("public class TestClass {");
-        assertThat(optimized).contains("private String name;");
-        assertThat(optimized).contains("public String getName() {");
+        assertThat(optimized)
+            .doesNotContain("// 这是一个测试类", "// 获取名称的方法", "// 返回名称")
+            .contains("public class TestClass{", "private String name;", "public String getName(){", "return name;");
     }
 
     /**
@@ -192,10 +193,8 @@ class TaskCollectorCodeOptimizationTest {
      * 测试代码优化功能 - 禁用优化场景
      * <p>
      * 测试目标：验证当禁用代码优化时，优化方法不会对原始代码进行任何修改
-     * 测试场景：设置 enableCodeCompression 为 false，传入包含注释的原始代码
-     * 预期结果：优化后的代码应与原始代码完全一致
-     * <p>
-     * 注意：测试中使用了 {@link #invokeOptimizeClassCode(String)} 方法进行代码优化操作
+     * 测试场景：设置 enableCodeCompression 为 false，从包含空行和注释的 PSI 元素提取源码
+     * 预期结果：提取的代码应与原始代码完全一致
      */
     @Test
     @DisplayName("测试代码优化功能 - 禁用优化")
@@ -211,9 +210,8 @@ class TaskCollectorCodeOptimizationTest {
             }
             """;
 
-        String optimized = invokeOptimizeClassCode(originalCode);
+        String optimized = invokeGetCodeWithComment(originalCode);
 
-        // 验证代码没有被优化（应该返回原始代码）
         assertThat(optimized).isEqualTo(originalCode);
     }
 
@@ -236,38 +234,43 @@ class TaskCollectorCodeOptimizationTest {
     }
 
     /**
-     * 测试代码优化功能中的 null 处理逻辑
-     * <p>
-     * 测试场景：输入代码为 null 时
-     * 预期结果：应返回原始值，确保 null 输入不会导致异常或错误处理
+     * 验证类代码优化方法的 @NotNull 参数检查会拒绝 null。
      */
     @Test
-    @DisplayName("测试代码优化功能 - null 处理")
+    @DisplayName("测试代码优化功能 - 拒绝 null 输入")
     void testOptimizeClassCode_nullCode() {
-        String originalCode = null;
-        String optimized = invokeOptimizeClassCode(originalCode);
-
-        // 验证 null 代码返回原始值
-        assertThat(optimized).isEqualTo(originalCode);
+        assertThatThrownBy(() -> invokeOptimizeClassCode(null))
+            .hasRootCauseInstanceOf(IllegalArgumentException.class);
     }
 
-    /**
-     * 通过反射调用 TaskCollector 类的私有方法 optimizeClassCode
-     * <p>
-     * 该方法使用 Java 反射机制调用 TaskCollector 类中定义的私有方法 optimizeClassCode，
-     * 并传入原始代码字符串作为参数，返回处理后的代码字符串。
-     *
-     * @param originalCode 原始代码字符串
-     * @return 处理后的代码字符串
-     * @throws RuntimeException 如果调用过程中发生异常
-     */
+    /** 直接验证类代码优化规则，包括 Core 预处理前的截取提示。 */
     private String invokeOptimizeClassCode(String originalCode) {
+        return invokeCodeMethod("optimizeClassCode", String.class, originalCode);
+    }
+
+    /** 用原样返回 PSI 副本的格式化服务，隔离 IDE 格式化对源码提取断言的影响。 */
+    private String invokeGetCodeWithComment(String originalCode) {
+        PsiClass element = mock(PsiClass.class);
+        PsiElement copy = mock(PsiElement.class);
+        when(element.getText()).thenReturn(originalCode);
+        when(element.copy()).thenReturn(copy);
+        when(copy.getText()).thenReturn(originalCode);
+
+        CodeStyleManager codeStyleManager = mock(CodeStyleManager.class);
+        when(mockProject.getService(CodeStyleManager.class)).thenReturn(codeStyleManager);
+        when(codeStyleManager.reformat(copy)).thenReturn(copy);
+
+        return invokeCodeMethod("getCodeWithComment", PsiElement.class, element);
+    }
+
+    /** 通过生产方法的实际签名调用代码处理逻辑，并保留被调用方法抛出的异常。 */
+    private String invokeCodeMethod(String methodName, Class<?> parameterType, Object argument) {
         try {
-            java.lang.reflect.Method method = TaskCollector.class.getDeclaredMethod("optimizeClassCode", String.class);
+            Method method = TaskCollector.class.getDeclaredMethod(methodName, parameterType);
             method.setAccessible(true);
-            return (String) method.invoke(taskCollector, originalCode);
-        } catch (Exception e) {
-            throw new RuntimeException("无法调用 optimizeClassCode 方法", e);
+            return (String) method.invoke(taskCollector, argument);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("无法调用 " + methodName + " 方法", e);
         }
     }
 }

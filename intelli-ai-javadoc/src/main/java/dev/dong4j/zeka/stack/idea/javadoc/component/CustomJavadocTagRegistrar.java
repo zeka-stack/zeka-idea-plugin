@@ -1,17 +1,13 @@
 package dev.dong4j.zeka.stack.idea.javadoc.component;
 
-import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer;
 import com.intellij.codeInspection.InspectionProfile;
 import com.intellij.codeInspection.ex.InspectionToolWrapper;
 import com.intellij.codeInspection.javaDoc.JavadocDeclarationInspection;
 import com.intellij.openapi.application.ApplicationManager;
-import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.startup.ProjectActivity;
 import com.intellij.openapi.util.Key;
 import com.intellij.profile.codeInspection.ProjectInspectionProfileManager;
-import com.intellij.psi.PsiFile;
-import com.intellij.psi.PsiManager;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -109,11 +105,8 @@ public class CustomJavadocTagRegistrar implements ProjectActivity {
                     // 执行标签同步
                     performTagSync(inspection);
 
-                    // 通知配置已更改
+                    // 配置变更通知会让平台重新运行项目的高亮检查。
                     profileManager.fireProfileChanged();
-
-                    // 仅重启当前项目中已打开的文件
-                    restartOpenedFiles(project);
                 }
             }
         } catch (Exception e) {
@@ -174,22 +167,6 @@ public class CustomJavadocTagRegistrar implements ProjectActivity {
         }
     }
 
-    /**
-     * 仅重启当前项目中已打开的文件，避免全项目刷新
-     *
-     * @param project 项目对象
-     */
-    private static void restartOpenedFiles(@NotNull Project project) {
-        FileEditorManager editorManager = FileEditorManager.getInstance(project);
-        PsiManager psiManager = PsiManager.getInstance(project);
-
-        for (com.intellij.openapi.vfs.VirtualFile file : editorManager.getOpenFiles()) {
-            PsiFile psiFile = psiManager.findFile(file);
-            if (psiFile != null) {
-                DaemonCodeAnalyzer.getInstance(project).restart(psiFile);
-            }
-        }
-    }
     /**
      * 获取当前已注册的标签字符串
      *

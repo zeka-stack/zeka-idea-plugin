@@ -1,10 +1,5 @@
 package dev.dong4j.zeka.stack.idea.plugin.terminal.shell;
 
-import com.intellij.terminal.JBTerminalWidget;
-import com.intellij.terminal.frontend.view.TerminalView;
-
-import org.jetbrains.annotations.Nullable;
-
 import java.util.Locale;
 
 /**
@@ -13,7 +8,6 @@ import java.util.Locale;
  *
  * @since 1.0.0
  */
-@SuppressWarnings("UnstableApiUsage")
 public final class TerminalShellDetector {
 
     /**
@@ -24,14 +18,11 @@ public final class TerminalShellDetector {
     }
 
     /**
-     * 检测当前执行环境使用的 Shell 类型
+     * 根据 IDE 所在的操作系统推断 Shell 类型
      *
-     * @param terminalView 终端视图, 可以为空
-     * @param widget       终端控件, 可以为空
      * @return 推断的 Shell 类型
      */
-    public static TerminalShellType detect(@Nullable TerminalView terminalView,
-                                           @Nullable JBTerminalWidget widget) {
+    public static TerminalShellType detect() {
         String osName = System.getProperty("os.name", "unknown").toLowerCase(Locale.ROOT);
         if (osName.contains("win")) {
             return TerminalShellType.WINDOWS;

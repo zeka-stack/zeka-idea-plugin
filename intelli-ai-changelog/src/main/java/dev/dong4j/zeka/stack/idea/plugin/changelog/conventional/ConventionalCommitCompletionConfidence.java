@@ -35,14 +35,31 @@ public final class ConventionalCommitCompletionConfidence extends CompletionConf
         }
 
         Document document = PsiDocumentManager.getInstance(psiFile.getProject()).getDocument(psiFile);
-        if (document == null) {
+        if (document == null || !isCommitMessageDocument(document)) {
             return ThreeState.UNSURE;
         }
 
-        if (!isCommitMessageDocument(document)) {
+        return shouldSkipCommitAutopopup(document, offset);
+    }
+
+    // 243 起平台传入当前编辑器；242 基线 SDK 只有上面的三参回调。
+    public @NotNull ThreeState shouldSkipAutopopup(@NotNull Editor editor,
+                                                   @NotNull PsiElement contextElement,
+                                                   @NotNull PsiFile psiFile,
+                                                   int offset) {
+        if (!SettingsState.getInstance().enableConventionalCommitAssist) {
             return ThreeState.UNSURE;
         }
 
+        Document document = editor.getDocument();
+        if (document.getUserData(CommitMessage.DATA_KEY) == null && !CommitMessageHintService.isCommitMessageEditor(editor)) {
+            return ThreeState.UNSURE;
+        }
+
+        return shouldSkipCommitAutopopup(document, offset);
+    }
+
+    private static @NotNull ThreeState shouldSkipCommitAutopopup(@NotNull Document document, int offset) {
         // 空框：跳过平台 autopopup（手动 Ctrl+Space 仍可用）
         if (document.getTextLength() == 0 || offset <= 0) {
             return ThreeState.YES;

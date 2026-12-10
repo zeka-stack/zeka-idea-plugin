@@ -7,6 +7,7 @@ import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.fileEditor.FileEditorManager;
+import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.fileTypes.PlainTextFileType;
 import com.intellij.openapi.ide.CopyPasteManager;
 import com.intellij.openapi.progress.ProgressIndicator;
@@ -203,7 +204,7 @@ public class TerminalAiQuickPromptAction extends com.intellij.openapi.project.Du
             }
             generateBtn.setEnabled(false);
             setResultPlaceholder(resultArea, TerminalBundle.message("action.terminal.quick.prompt.generating"));
-            generateCommand(project, terminalView, widget, requirement, new GenerateCallback() {
+            generateCommand(project, terminalView, requirement, new GenerateCallback() {
                 /**
                  * 处理生成操作成功的回调
                  * <p> 当生成操作成功完成时调用, 负责保存历史记录, 更新命令引用, 设置结果区域内容并重新启用生成按钮.
@@ -241,7 +242,7 @@ public class TerminalAiQuickPromptAction extends com.intellij.openapi.project.Du
                 NotificationUtil.showWarning(project, TerminalBundle.message("action.terminal.quick.prompt.no.command"));
                 return;
             }
-            TerminalShellType shellType = TerminalShellDetector.detect(terminalView, widget);
+            TerminalShellType shellType = TerminalShellDetector.detect();
             boolean applied = TerminalAiGenerateAction.applyCommandToTerminal(project, terminalView, widget, command, false, shellType);
             if (applied) {
                 NotificationUtil.showInfo(project, TerminalBundle.message("action.terminal.quick.prompt.inserted"));
@@ -258,7 +259,7 @@ public class TerminalAiQuickPromptAction extends com.intellij.openapi.project.Du
                 NotificationUtil.showWarning(project, TerminalBundle.message("action.terminal.quick.prompt.no.command"));
                 return;
             }
-            TerminalShellType shellType = TerminalShellDetector.detect(terminalView, widget);
+            TerminalShellType shellType = TerminalShellDetector.detect();
             boolean applied = TerminalAiGenerateAction.applyCommandToTerminal(project, terminalView, widget, command, true, shellType);
             if (applied) {
                 NotificationUtil.showInfo(project, TerminalBundle.message("action.terminal.quick.prompt.executed"));
@@ -345,13 +346,11 @@ public class TerminalAiQuickPromptAction extends com.intellij.openapi.project.Du
      *
      * @param project      当前项目
      * @param terminalView 终端视图对象, 可以为空
-     * @param widget       终端小部件对象, 可以为空
      * @param requirement  用户需求字符串
      * @param callback     回调函数, 用于处理生成的命令或错误信息
      */
     private static void generateCommand(@NotNull Project project,
                                         @Nullable TerminalView terminalView,
-                                        @Nullable JBTerminalWidget widget,
                                         @NotNull String requirement,
                                         @NotNull GenerateCallback callback) {
         SettingsState settings = SettingsState.getInstance();
@@ -360,7 +359,7 @@ public class TerminalAiQuickPromptAction extends com.intellij.openapi.project.Du
             callback.onError(TerminalBundle.message("error.no.ai.provider"));
             return;
         }
-        TerminalShellType shellType = TerminalShellDetector.detect(terminalView, widget);
+        TerminalShellType shellType = TerminalShellDetector.detect();
         ProgressManager.getInstance().run(new Task.Backgroundable(project, TerminalBundle.message("action.terminal.progress"), true) {
             /**
              * 执行终端命令生成任务
@@ -487,7 +486,7 @@ public class TerminalAiQuickPromptAction extends com.intellij.openapi.project.Du
      */
     private static void openCommandInNewEditor(@NotNull Project project, @NotNull String command) {
         LightVirtualFile file = new LightVirtualFile("terminal-command.sh", PlainTextFileType.INSTANCE, command + "\n");
-        FileEditorManager.getInstance(project).openFile(file, true);
+        new OpenFileDescriptor(project, file).navigate(true);
     }
 
     /**

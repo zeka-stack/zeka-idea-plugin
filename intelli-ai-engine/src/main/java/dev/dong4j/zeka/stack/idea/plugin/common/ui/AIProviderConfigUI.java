@@ -1369,7 +1369,7 @@ public final class AIProviderConfigUI {
 
         availableProvidersTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
-                rightToolbar.updateActionsImmediately();
+                rightToolbar.updateActionsAsync();
             }
         });
 

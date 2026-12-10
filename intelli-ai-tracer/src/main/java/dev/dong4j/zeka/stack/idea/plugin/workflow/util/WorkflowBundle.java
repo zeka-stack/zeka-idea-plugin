@@ -21,7 +21,7 @@ public class WorkflowBundle extends DynamicBundle {
     private static final WorkflowBundle INSTANCE = new WorkflowBundle();
 
     private WorkflowBundle() {
-        super(BUNDLE);
+        super(WorkflowBundle.class, BUNDLE);
     }
 
     @NotNull

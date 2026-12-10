@@ -3,6 +3,7 @@ package dev.dong4j.zeka.stack.idea.plugin.changelog.action;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.ex.TooltipDescriptionProvider;
 
 import org.jetbrains.annotations.NotNull;
 
@@ -19,7 +20,7 @@ import dev.dong4j.zeka.stack.idea.plugin.changelog.service.GenerateCommitMessage
  * @date 2025.12.31
  * @since 1.0.0
  */
-public class GenerateCommitMessageAction extends AnAction {
+public class GenerateCommitMessageAction extends AnAction implements TooltipDescriptionProvider {
     /** Action ID（用于 SplitButton 获取主动作） */
     public static final String ACTION_ID = "dev.dong4j.zeka.stack.idea.plugin.changelog.action.GenerateCommitMessageAction";
     private final GenerateCommitMessageService service = GenerateCommitMessageService.getInstance();

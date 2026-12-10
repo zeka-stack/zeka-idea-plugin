@@ -1,11 +1,12 @@
 package dev.dong4j.zeka.stack.idea.javadoc.task;
 
+import com.intellij.openapi.application.Application;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.JavaElementVisitor;
 import com.intellij.psi.PsiAnnotation;
 import com.intellij.psi.PsiClass;
-import com.intellij.psi.PsiDocCommentOwner;
 import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiJavaFile;
@@ -27,12 +28,12 @@ import dev.dong4j.zeka.stack.idea.javadoc.settings.SettingsState;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.withSettings;
 
 /**
  * TaskCollector 单元测试类
@@ -101,24 +102,13 @@ public class TaskCollectorTest {
     @Mock
     private VirtualFile mockDirectory;
 
-    /** 模拟的设置状态对象，用于测试场景下的配置状态模拟 */
-    @Mock
-    private SettingsState mockSettings;
-
-    /** 模拟的 Application 对象，用于测试环境中替代真实应用实例 */
-    @Mock
-    private com.intellij.openapi.application.Application mockApplication;
-
     /** 任务收集器，用于收集和管理任务信息 */
     private TaskCollector taskCollector;
     /** 实际的设置状态对象 */
     private SettingsState realSettings;
 
     /**
-     * 初始化测试环境，设置必要的 mock 对象和模拟数据
-     * <p>
-     * 该方法在每个测试用例执行前被调用，用于初始化 mock 对象、模拟数据以及配置测试环境。
-     * 包括设置 ApplicationManager、SettingsState 的 mock 行为，以及为方法、测试方法、字段和类创建模拟对象。
+     * 初始化任务收集器使用的设置及 PSI 测试数据。
      *
      * @since 1.0
      */
@@ -126,20 +116,14 @@ public class TaskCollectorTest {
     void setUp() {
         MockitoAnnotations.openMocks(this);
 
-        // 创建真实的 settings 用于测试
         realSettings = new SettingsState();
         realSettings.generateForClass = true;
         realSettings.generateForMethod = true;
         realSettings.generateForField = true;
         realSettings.overrideExisting = true;
 
-        // Mock Application 和 SettingsState
-        try (MockedStatic<ApplicationManager> mockedAppManager = mockStatic(ApplicationManager.class);
-             MockedStatic<SettingsState> mockedSettings = mockStatic(SettingsState.class)) {
-
-            mockedAppManager.when(ApplicationManager::getApplication).thenReturn(mockApplication);
+        try (MockedStatic<SettingsState> mockedSettings = mockStatic(SettingsState.class)) {
             mockedSettings.when(SettingsState::getInstance).thenReturn(realSettings);
-
             taskCollector = new TaskCollector(mockProject);
         }
 
@@ -160,13 +144,26 @@ public class TaskCollectorTest {
 
         when(mockClass.getText()).thenReturn("public class TestClass {}");
         when(mockClass.getName()).thenReturn("TestClass");
-        when(mockClass.getMethods()).thenReturn(new PsiMethod[0]);
-        when(mockClass.getFields()).thenReturn(new PsiField[0]);
-        when(mockClass.getInnerClasses()).thenReturn(new PsiClass[0]);
         when(mockClass.getContainingFile()).thenReturn(mockPsiJavaFile);
 
         when(mockPsiJavaFile.getVirtualFile()).thenReturn(mockVirtualFile);
         when(mockVirtualFile.getPath()).thenReturn("/test/path/TestFile.java");
+        // Mockito 不会执行 PSI 的 visitor 分派，文件入口从顶层类开始遍历。
+        doAnswer(invocation -> {
+            JavaElementVisitor visitor = invocation.getArgument(0);
+            visitor.visitClass(mockClass);
+            return null;
+        }).when(mockPsiJavaFile).accept(any(JavaElementVisitor.class));
+    }
+
+    /** 模拟类遍历其成员时的 PSI visitor 分派。 */
+    private void stubClassMembers() {
+        doAnswer(invocation -> {
+            JavaElementVisitor visitor = invocation.getArgument(0);
+            visitor.visitMethod(mockMethod);
+            visitor.visitField(mockField);
+            return null;
+        }).when(mockClass).acceptChildren(any(JavaElementVisitor.class));
     }
 
     /**
@@ -249,99 +246,62 @@ public class TaskCollectorTest {
         assertThat(task.getElement()).isEqualTo(mockField);
     }
 
-    /**
-     * 测试从类收集任务功能，验证空类的情况
-     * <p>
-     * 测试场景：当传入一个没有任何注解的空类时
-     * 预期结果：应为该类生成一个类型为 {@link DocumentationTask.TaskType#CLASS} 的任务
-     * <p>
-     * 特殊说明：需要确保 mockClass 是一个没有任何注解的空类，以模拟真实场景
-     */
+    /** 验证单元素入口对含有成员的类仅生成类本身的任务。 */
     @Test
-    @DisplayName("测试从类收集任务 - 空类")
-    void testCollectFromElement_emptyClass() {
-        List<DocumentationTask> tasks = taskCollector.collectFromElement(mockClass);
-
-        // 应该只为类本身生成一个任务
-        assertThat(tasks).hasSize(1);
-        DocumentationTask task = tasks.get(0);
-        assertThat(task.getType()).isEqualTo(DocumentationTask.TaskType.CLASS);
-    }
-
-    /**
-     * 测试从类收集任务功能
-     * <p>
-     * 测试场景：当类包含方法和字段时
-     * 预期结果：应为类、方法和字段各生成一个任务，总任务数为3
-     * <p>
-     * 该测试模拟了一个包含方法和字段的类，并验证任务收集器是否能正确识别并生成对应类型的任务
-     */
-    @Test
-    @DisplayName("测试从类收集任务 - 包含方法和字段")
-    void testCollectFromElement_classWithMembers() {
+    @DisplayName("测试从类元素收集类本身的任务")
+    void testCollectFromElement_classOnly() {
         when(mockClass.getMethods()).thenReturn(new PsiMethod[] {mockMethod});
         when(mockClass.getFields()).thenReturn(new PsiField[] {mockField});
 
         List<DocumentationTask> tasks = taskCollector.collectFromElement(mockClass);
 
-        // 应该为类、方法和字段各生成一个任务
+        assertThat(tasks).hasSize(1);
+        DocumentationTask task = tasks.get(0);
+        assertThat(task.getType()).isEqualTo(DocumentationTask.TaskType.CLASS);
+        assertThat(task.getElement()).isSameAs(mockClass);
+    }
+
+    /** 验证文件入口遍历类及其成员，为每种元素生成任务。 */
+    @Test
+    @DisplayName("测试从文件收集类、方法和字段的任务")
+    void testCollectFromFile_classWithMembers() {
+        stubClassMembers();
+
+        List<DocumentationTask> tasks = taskCollector.collectFromFile(mockPsiJavaFile);
         assertThat(tasks).hasSize(3);
         assertThat(tasks).anyMatch(t -> t.getType() == DocumentationTask.TaskType.CLASS);
         assertThat(tasks).anyMatch(t -> t.getType() == DocumentationTask.TaskType.METHOD);
         assertThat(tasks).anyMatch(t -> t.getType() == DocumentationTask.TaskType.FIELD);
     }
 
-    /**
-     * 测试收集文档任务时跳过已有文档的元素
-     * <p>
-     * 测试场景：当设置跳过已有文档时，收集文档任务
-     * 预期结果：应返回空列表，表示已跳过已有文档的方法
-     * <p>
-     * 说明：该测试模拟了一个已有文档的 PsiMethod 对象，并验证任务收集器是否能正确识别并跳过该方法
-     */
+    /** 验证关闭覆盖时会跳过已有 Javadoc 的方法。 */
     @Test
     @DisplayName("测试跳过已有文档的元素")
     void testCollectFromElement_skipExisting() {
         realSettings.overrideExisting = false;
-        // Mock 方法已有文档
-        PsiDocCommentOwner methodWithDoc = mock(PsiDocCommentOwner.class, withSettings()
-            .extraInterfaces(PsiMethod.class));
-        when(methodWithDoc.getDocComment()).thenReturn(mockDocComment);
-        when(methodWithDoc.getText()).thenReturn("public void test() {}");
-        when(((PsiMethod) methodWithDoc).getModifierList()).thenReturn(mockModifierList);
-        when(methodWithDoc.getContainingFile()).thenReturn(mockPsiJavaFile);
+        when(mockMethod.getDocComment()).thenReturn(mockDocComment);
 
-        List<DocumentationTask> tasks = taskCollector.collectFromElement(methodWithDoc);
+        // ReadActionCompat 在已有读权限时直接运行 Javadoc 检查。
+        Application application = mock(Application.class);
+        when(application.isReadAccessAllowed()).thenReturn(true);
+        try (MockedStatic<ApplicationManager> mockedAppManager = mockStatic(ApplicationManager.class)) {
+            mockedAppManager.when(ApplicationManager::getApplication).thenReturn(application);
 
-        // 应该跳过已有文档的方法
-        assertThat(tasks).isEmpty();
+            List<DocumentationTask> tasks = taskCollector.collectFromElement(mockMethod);
+
+            assertThat(tasks).isEmpty();
+        }
     }
 
-    /**
-     * 测试从元素收集文档任务的功能
-     * <p>
-     * 测试场景：当不跳过已有文档的元素时
-     * 预期结果：应收集到一个文档任务
-     * <p>
-     * 该测试验证在设置 skipExisting 为 false 的情况下，collectFromElement 方法不会跳过已包含文档注释的元素。
-     * 通过模拟一个具有已有文档注释的 PsiDocCommentOwner 对象，确保任务收集器能够正确识别并包含该元素。
-     */
+    /** 验证开启覆盖后仍为已有 Javadoc 的方法创建任务。 */
     @Test
-    @DisplayName("测试不跳过已有文档的元素")
+    @DisplayName("测试保留开启覆盖的已有文档元素")
     void testCollectFromElement_notSkipExisting() {
         realSettings.overrideExisting = true;
+        when(mockMethod.getDocComment()).thenReturn(mockDocComment);
 
-        // Mock 方法已有文档
-        PsiDocCommentOwner methodWithDoc = mock(PsiDocCommentOwner.class, withSettings()
-            .extraInterfaces(PsiMethod.class));
-        when(methodWithDoc.getDocComment()).thenReturn(mockDocComment);
-        when(methodWithDoc.getText()).thenReturn("public void test() {}");
-        when(((PsiMethod) methodWithDoc).getModifierList()).thenReturn(mockModifierList);
-        when(methodWithDoc.getContainingFile()).thenReturn(mockPsiJavaFile);
+        List<DocumentationTask> tasks = taskCollector.collectFromElement(mockMethod);
 
-        List<DocumentationTask> tasks = taskCollector.collectFromElement(methodWithDoc);
-
-        // 不应该跳过
         assertThat(tasks).hasSize(1);
     }
 
@@ -451,11 +411,14 @@ public class TaskCollectorTest {
     @DisplayName("测试从目录收集任务 - 空目录")
     void testCollectFromDirectory_emptyDirectory() {
         when(mockDirectory.isDirectory()).thenReturn(true);
+        // VFS 仅对仍然有效的目录枚举子项。
+        when(mockDirectory.isValid()).thenReturn(true);
         when(mockDirectory.getChildren()).thenReturn(new VirtualFile[0]);
 
         List<DocumentationTask> tasks = taskCollector.collectFromDirectory(mockDirectory);
 
         assertThat(tasks).isEmpty();
+        verify(mockDirectory).getChildren();
     }
 
     /**
@@ -535,50 +498,34 @@ public class TaskCollectorTest {
         assertThat(task.getStatus()).isEqualTo(DocumentationTask.TaskStatus.PENDING);
     }
 
-    /**
-     * 测试从 PsiClass 收集文档任务的功能，包含内部类的情况
-     * <p>
-     * 测试场景：模拟一个包含内部类的 PsiClass 对象，并验证任务收集器是否能正确识别并为外部类和内部类各生成一个文档任务
-     * 预期结果：收集到的任务列表大小应大于等于 2，且包含外部类和内部类对应的元素
-     * <p>
-     * 注意：此测试需要 PsiClass 和 PsiMethod 等 mock 对象配合使用，以模拟代码结构和行为
-     */
+    /** 验证文件入口为外部类和内部类分别创建任务。 */
     @Test
-    @DisplayName("测试从类收集任务 - 包含内部类")
-    void testCollectFromElement_classWithInnerClass() {
+    @DisplayName("测试从文件收集外部类和内部类的任务")
+    void testCollectFromFile_classWithInnerClass() {
         PsiClass mockInnerClass = mock(PsiClass.class);
         when(mockInnerClass.getText()).thenReturn("public static class InnerClass {}");
-        when(mockInnerClass.getName()).thenReturn("InnerClass");
-        when(mockInnerClass.getMethods()).thenReturn(new PsiMethod[0]);
-        when(mockInnerClass.getFields()).thenReturn(new PsiField[0]);
-        when(mockInnerClass.getInnerClasses()).thenReturn(new PsiClass[0]);
         when(mockInnerClass.getContainingFile()).thenReturn(mockPsiJavaFile);
 
-        when(mockClass.getInnerClasses()).thenReturn(new PsiClass[] {mockInnerClass});
+        doAnswer(invocation -> {
+            JavaElementVisitor visitor = invocation.getArgument(0);
+            visitor.visitClass(mockInnerClass);
+            return null;
+        }).when(mockClass).acceptChildren(any(JavaElementVisitor.class));
 
-        List<DocumentationTask> tasks = taskCollector.collectFromElement(mockClass);
+        List<DocumentationTask> tasks = taskCollector.collectFromFile(mockPsiJavaFile);
 
-        // 应该为外部类和内部类各生成一个任务
-        assertThat(tasks).hasSizeGreaterThanOrEqualTo(2);
-        assertThat(tasks).anyMatch(t -> t.getElement() == mockClass);
-        assertThat(tasks).anyMatch(t -> t.getElement() == mockInnerClass);
+        assertThat(tasks).extracting(DocumentationTask::getElement)
+            .containsExactlyInAnyOrder(mockClass, mockInnerClass);
     }
 
-    /**
-     * 测试从 PsiFile 收集任务功能
-     * <p>
-     * 测试场景：模拟 PsiJavaFile 对象，验证 collectFromElement 方法是否正确收集任务
-     * 预期结果：应未调用 PsiJavaFile 的 accept 方法
-     * <p>
-     * 注意：测试中使用了 mock 对象，确保不会触发实际的 PsiFile 操作
-     */
+    /** 验证将文件传给单元素入口时会跳过文件遍历。 */
     @Test
-    @DisplayName("测试从 PsiFile 收集任务")
+    @DisplayName("测试单元素入口跳过 PsiFile")
     void testCollectFromElement_psiFile() {
         List<DocumentationTask> tasks = taskCollector.collectFromElement(mockPsiJavaFile);
 
-        // 调用 collectFromFile
-        verify(mockPsiJavaFile, never()).accept(any()); // 验证是否调用了 visitor
+        assertThat(tasks).isEmpty();
+        verify(mockPsiJavaFile, never()).accept(any());
     }
 
     /**
@@ -596,10 +543,9 @@ public class TaskCollectorTest {
         realSettings.generateForMethod = false;
         realSettings.generateForField = false;
 
-        when(mockClass.getMethods()).thenReturn(new PsiMethod[] {mockMethod});
-        when(mockClass.getFields()).thenReturn(new PsiField[] {mockField});
+        stubClassMembers();
 
-        List<DocumentationTask> tasks = taskCollector.collectFromElement(mockClass);
+        List<DocumentationTask> tasks = taskCollector.collectFromFile(mockPsiJavaFile);
 
         assertThat(tasks).isEmpty();
     }

@@ -2,9 +2,9 @@ package dev.dong4j.zeka.stack.idea.plugin.common.util;
 
 import com.intellij.ide.BrowserUtil;
 import com.intellij.notification.Notification;
+import com.intellij.notification.NotificationAction;
 import com.intellij.notification.NotificationGroup;
 import com.intellij.notification.NotificationGroupManager;
-import com.intellij.notification.NotificationListener;
 import com.intellij.notification.NotificationType;
 import com.intellij.notification.impl.NotificationsManagerImpl;
 import com.intellij.openapi.actionSystem.AnAction;
@@ -18,12 +18,11 @@ import dev.dong4j.zeka.stack.idea.plugin.common.EngineContents;
 import dev.dong4j.zeka.stack.idea.plugin.common.PluginDisposable;
 import dev.dong4j.zeka.stack.idea.plugin.common.action.DonateAction;
 import dev.dong4j.zeka.stack.idea.plugin.common.action.QuickStartAction;
+import dev.dong4j.zeka.stack.idea.plugin.common.ui.dialog.SupportDialog;
 import org.jetbrains.annotations.NotNull;
 
 import javax.swing.*;
-import javax.swing.event.HyperlinkEvent;
 import java.awt.*;
-import java.util.Objects;
 
 /**
  * 通知管理类
@@ -173,23 +172,25 @@ public class Notifications {
 
     /**
      * 展示欢迎通知
-     * <p> 用于在 IDE 中展示插件的欢迎通知, 包含捐赠链接和相关操作按钮. 通知内容会显示在右上角, 并记录到 Event Log 或 Notifications 中.
+     * <p> 用于在 IDE 中展示插件的欢迎通知, 包含仓库、赞助和使用指引等操作. 通知内容会显示在右上角, 并记录到 Event Log 或 Notifications 中.
      *
      * @param project 当前项目对象, 不能为 null
      */
-    @SuppressWarnings( {"deprecation", "DuplicatedCode"})
+    @SuppressWarnings("DuplicatedCode")
     public static void showWelcomeNotification(@NotNull Project project) {
+        // 保留共享资源中的正文和强调样式，由通知动作处理原正文链接的点击。
+        String content = AICommonBundle.message("notification.welcome.content", "", "")
+            .replace("<a href=\"\">", "")
+            .replace("</a>", "");
         Notification notification = Notifications.getBalloonLogNotificationGroup()
-            .createNotification(AICommonBundle.message("notification.welcome.content",
-                                                       Urls.GITHUB_LINK,
-                                                       UrlType.DONATE.getId()
-                                                      ) + "<br/>",
-                                NotificationType.INFORMATION)
+            .createNotification(content + "<br/>", NotificationType.INFORMATION)
             .setTitle(AICommonBundle.message("notification.welcome.title", EngineContents.PLUGIN_NAME))
             .setImportant(true)
-            .setListener(new NotificationListenerImpl())
             .addAction(new QuickStartAction())
-            .addAction(new DonateAction(AICommonBundle.message("action.donate.welcome.text")));
+            .addAction(new DonateAction(AICommonBundle.message("action.donate.welcome.text")))
+            .addAction(NotificationAction.createSimple("GitHub", () -> BrowserUtil.browse(Urls.GITHUB_LINK)))
+            .addAction(NotificationAction.createSimple(AICommonBundle.message("dialog.support.donate.header"),
+                                                       Notifications::openDonationPage));
 
         // 尝试使用自定义位置显示
         IdeFrame window = (IdeFrame) NotificationsManagerImpl.findWindowForBalloon(project);
@@ -248,44 +249,12 @@ public class Notifications {
         return new RelativePoint(relativeComponent, new Point(offsetX, offsetY));
     }
 
-    /**
-     * 通知监听器实现类
-     * <p> 继承自 NotificationListener.Adapter, 用于处理通知中的超链接点击事件.
-     * <p> 当用户点击通知中的超链接时, 根据链接类型决定打开网页或显示支持对话框.
-     * <p> 支持的链接类型包括捐赠链接 (DONATE), 若网络可达则直接跳转至捐赠页面;
-     * 否则弹出支持对话框. 其他链接则直接使用系统浏览器打开.
-     *
-     * @author dong4j
-     * @version 1.0.0
-     * @email "mailto:dong4j@gmail.com"
-     * @date 2026.01.04
-     * @since 1.0.0
-     */
-    private static class NotificationListenerImpl extends NotificationListener.Adapter {
-        /**
-         * 处理超链接激活事件
-         * <p> 根据接收到的通知和超链接事件, 执行相应的操作
-         * <p> 如果超链接描述符为捐赠链接 ID, 则检查网络可达性:
-         * - 如果网络可达, 则打开捐赠链接
-         * - 如果网络不可达, 则显示支持对话框
-         * <p> 否则, 打开普通超链接
-         *
-         * @param notification 通知对象, 不能为 null
-         * @param e            超链接事件对象, 不能为 null
-         */
-        @Override
-        protected void hyperlinkActivated(@NotNull Notification notification, @NotNull HyperlinkEvent e) {
-            String url = e.getDescription();
-
-            if (Objects.equals(UrlType.DONATE.getId(), url)) {
-                if (Urls.isReachable()) {
-                    BrowserUtil.browse(UrlType.DONATE.getUrl());
-                } else {
-                    new dev.dong4j.zeka.stack.idea.plugin.common.ui.dialog.SupportDialog().show();
-                }
-            } else {
-                BrowserUtil.browse(url);
-            }
+    /** 在线打开赞助页面，网络不可达时显示 IDE 内的支持对话框。 */
+    private static void openDonationPage() {
+        if (Urls.isReachable()) {
+            BrowserUtil.browse(UrlType.DONATE.getUrl());
+        } else {
+            new SupportDialog().show();
         }
     }
 }

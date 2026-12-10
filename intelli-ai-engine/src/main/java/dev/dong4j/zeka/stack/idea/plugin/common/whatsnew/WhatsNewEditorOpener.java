@@ -1,6 +1,7 @@
 package dev.dong4j.zeka.stack.idea.plugin.common.whatsnew;
 
 import com.intellij.openapi.fileEditor.FileEditorManager;
+import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Key;
 import com.intellij.testFramework.LightVirtualFile;
@@ -67,7 +68,7 @@ public final class WhatsNewEditorOpener {
         FileEditorManager editorManager = FileEditorManager.getInstance(project);
         for (var file : editorManager.getOpenFiles()) {
             if (file.getUserData(HTML_KEY) != null) {
-                editorManager.openFile(file, true);
+                new OpenFileDescriptor(project, file).navigateInEditor(project, true);
                 return;
             }
         }
@@ -76,7 +77,7 @@ public final class WhatsNewEditorOpener {
         file.putUserData(HTML_KEY, html);
         file.putUserData(TITLE_KEY, DEFAULT_TITLE);
         file.setWritable(false);
-        editorManager.openFile(file, true);
+        new OpenFileDescriptor(project, file).navigateInEditor(project, true);
     }
 
     /**

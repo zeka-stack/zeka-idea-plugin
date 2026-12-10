@@ -45,7 +45,7 @@ public class TerminalBundle extends DynamicBundle {
      * @since 1.0.0
      */
     private TerminalBundle() {
-        super(BUNDLE);
+        super(TerminalBundle.class, BUNDLE);
     }
 
     /**

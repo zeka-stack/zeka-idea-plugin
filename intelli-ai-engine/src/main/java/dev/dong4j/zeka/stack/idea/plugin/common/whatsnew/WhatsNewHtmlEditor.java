@@ -34,13 +34,8 @@ import javax.swing.JEditorPane;
 public class WhatsNewHtmlEditor extends UserDataHolderBase implements FileEditor {
     /** UI 组件, 用于显示 HTML 内容 */
     private final JComponent component;
-    /**
-     * CEF 浏览器实例
-     * <p> 用于加载和显示 HTML 内容
-     *
-     * @see JBCefBrowser
-     */
-    private final JBCefBrowser browser;
+    /** 支持 JCEF 时用于显示 HTML，随编辑器关闭而释放。 */
+    private final @Nullable JcefContent jcefContent;
     /**
      * 当前编辑器关联的虚拟文件
      *
@@ -58,21 +53,10 @@ public class WhatsNewHtmlEditor extends UserDataHolderBase implements FileEditor
     public WhatsNewHtmlEditor(@NotNull VirtualFile file, @NotNull String html) {
         this.file = file;
         if (JcefSupport.isSupported()) {
-            browser = new JBCefBrowser();
-            // 注册新窗口请求处理器，拦截所有新窗口请求并在外部浏览器中打开
-            browser.getJBCefClient().addLifeSpanHandler(new CefLifeSpanHandlerAdapter() {
-                @Override
-                public boolean onBeforePopup(CefBrowser browser, CefFrame frame, String targetUrl, String targetFrameName) {
-                    // 在外部浏览器中打开链接，避免在 JCEF 浏览器中打开新窗口导致页面被阻塞
-                    BrowserUtil.browse(targetUrl);
-                    // 返回 true 表示已处理，阻止在 JCEF 浏览器中打开新窗口
-                    return true;
-                }
-            }, browser.getCefBrowser());
-            browser.loadHTML(html);
-            component = browser.getComponent();
+            jcefContent = new JcefContent(html);
+            component = jcefContent.getComponent();
         } else {
-            browser = null;
+            jcefContent = null;
             JEditorPane pane = new JEditorPane("text/html", html);
             pane.setEditable(false);
             pane.setOpaque(false);
@@ -201,7 +185,32 @@ public class WhatsNewHtmlEditor extends UserDataHolderBase implements FileEditor
      */
     @Override
     public void dispose() {
-        if (browser != null) {
+        if (jcefContent != null) {
+            jcefContent.dispose();
+        }
+    }
+
+    /** JCEF 类型集中在此类，保证 JVM 校验外层编辑器时能进入 Swing 回退。 */
+    private static final class JcefContent {
+        private final JBCefBrowser browser = new JBCefBrowser();
+
+        private JcefContent(@NotNull String html) {
+            // 将新窗口请求交给系统浏览器，避免在编辑器内打开弹窗。
+            browser.getJBCefClient().addLifeSpanHandler(new CefLifeSpanHandlerAdapter() {
+                @Override
+                public boolean onBeforePopup(CefBrowser browser, CefFrame frame, String targetUrl, String targetFrameName) {
+                    BrowserUtil.browse(targetUrl);
+                    return true;
+                }
+            }, browser.getCefBrowser());
+            browser.loadHTML(html);
+        }
+
+        private JComponent getComponent() {
+            return browser.getComponent();
+        }
+
+        private void dispose() {
             Disposer.dispose(browser);
         }
     }

@@ -1,5 +1,7 @@
 package dev.dong4j.zeka.stack.idea.javadoc.util;
 
+import com.intellij.openapi.application.Application;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiDocCommentOwner;
@@ -16,10 +18,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 /**
@@ -150,7 +154,7 @@ public class PsiElementLocatorTest {
         PsiDocCommentOwner mockDocOwner = mock(PsiDocCommentOwner.class);
         when(mockDocOwner.getDocComment()).thenReturn(mockDocComment);
 
-        boolean result = PsiElementLocator.hasJavaDoc(mockDocOwner);
+        boolean result = hasJavaDocWithReadAccess(mockDocOwner);
 
         assertThat(result).isTrue();
     }
@@ -169,7 +173,7 @@ public class PsiElementLocatorTest {
         PsiDocCommentOwner mockDocOwner = mock(PsiDocCommentOwner.class);
         when(mockDocOwner.getDocComment()).thenReturn(null);
 
-        boolean result = PsiElementLocator.hasJavaDoc(mockDocOwner);
+        boolean result = hasJavaDocWithReadAccess(mockDocOwner);
 
         assertThat(result).isFalse();
     }
@@ -185,9 +189,19 @@ public class PsiElementLocatorTest {
     @Test
     @DisplayName("测试检查元素是否已有 Javadoc - 非 DocCommentOwner")
     void testHasJavaDoc_notDocCommentOwner() {
-        boolean result = PsiElementLocator.hasJavaDoc(mockElement);
+        boolean result = hasJavaDocWithReadAccess(mockElement);
 
         assertThat(result).isFalse();
+    }
+
+    /** 在没有启动 IDE 的单测中，为 ReadActionCompat 提供已有读权限的应用。 */
+    private static boolean hasJavaDocWithReadAccess(PsiElement element) {
+        Application application = mock(Application.class);
+        when(application.isReadAccessAllowed()).thenReturn(true);
+        try (MockedStatic<ApplicationManager> applications = mockStatic(ApplicationManager.class)) {
+            applications.when(ApplicationManager::getApplication).thenReturn(application);
+            return PsiElementLocator.hasJavaDoc(element);
+        }
     }
 
     /**
@@ -414,25 +428,19 @@ public class PsiElementLocatorTest {
      * 测试 LocateResult 类的 toString 方法
      * <p>
      * 测试场景：验证 LocateResult 对象的 toString 方法是否正确地将对象信息格式化为字符串
-     * 预期结果：生成的字符串应包含 "LocateResult"、"METHOD" 和 "false" 关键字
-     * <p>
-     * 说明：测试中使用了 mock 对象模拟 getClass() 方法返回 PsiMethod 类型，以确保 toString 方法能正确反映对象状态
+     * 预期结果：生成的字符串包含定位类型、文件标志和元素的实际类名
      */
     @Test
     @DisplayName("测试 LocateResult toString")
     void testLocateResult_toString() {
-        when(mockMethod.getClass()).thenReturn((Class) PsiMethod.class);
-
         PsiElementLocator.LocateResult result = new PsiElementLocator.LocateResult(
             mockMethod,
             PsiElementLocator.LocateType.METHOD,
             false
         );
 
-        String toString = result.toString();
-        assertThat(toString).contains("LocateResult");
-        assertThat(toString).contains("METHOD");
-        assertThat(toString).contains("false");
+        assertThat(result.toString()).contains("LocateResult", "type=METHOD", "isWholeFile=false",
+                                              "element=" + mockMethod.getClass().getSimpleName());
     }
 
     /**

@@ -628,7 +628,6 @@ public final class ProjectVersionResolver {
         if (baseDir != null) {
             return baseDir.getPath();
         }
-        VirtualFile projectDir = project.getBaseDir();
-        return projectDir != null ? projectDir.getPath() : null;
+        return project.getBasePath();
     }
 }

@@ -177,9 +177,8 @@ public class MarkdownLinkHandler implements MarkdownBrowserPreviewExtension, Res
                                                                                     fileName,
                                                                                     ScratchFileService.Option.existing_only);
                 if (scratchFile != null) {
-                    // 打开文件（必须在 EDT 中执行）
-                    com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project)
-                        .openFile(scratchFile, true);
+                    // 在 EDT 中打开 Scratch 文件并聚焦编辑器。
+                    new OpenFileDescriptor(project, scratchFile).navigate(true);
                 }
             }
         } catch (Exception e) {

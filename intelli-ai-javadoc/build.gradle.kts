@@ -13,6 +13,17 @@ val engineVersion: String = providers.gradleProperty("engineVersion").get()
 val enginePluginZip = file("../intelli-ai-engine/build/distributions/intelli-ai-engine-$engineVersion.zip")
 val coreVersion: String = providers.gradleProperty("coreVersion").get()
 
+// 单独解析 core 的运行时 JAR，供打包时筛选领域条目。
+val coreJar by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+    }
+}
+
 repositories {
     mavenLocal()
     mavenCentral()
@@ -88,12 +99,13 @@ dependencies {
 
     compileOnly("dev.dong4j.zeka.stack:intelli-ai-engine:$engineVersion")
 
-    // 纯 JVM 核心库: engine 的 api 依赖, 编译期类由 core 提供; 运行时由 engine 插件 zip 携带
+    // Javadoc 领域类随本插件打包，其余 core 类型由 Engine 在运行时提供。
     compileOnly("dev.dong4j.zeka.stack:intelli-ai-core:$coreVersion")
+    add(coreJar.name, "dev.dong4j.zeka.stack:intelli-ai-core:$coreVersion")
 
     // Idea Plugin Common 库依赖（本地库，打包时需要包含）
     implementation("dev.dong4j.zeka.stack:idea-plugin-kit:$kitVersion") {
-        // core 统一由 engine 加载，避免不同插件产生同名但不兼容的类型。
+        // 共享 core API 由 Engine 加载，避免插件间的类型冲突。
         exclude(group = "dev.dong4j.zeka.stack", module = "intelli-ai-core")
     }
 
@@ -103,8 +115,9 @@ dependencies {
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.9.2")
     testImplementation("org.junit.platform:junit-platform-suite:1.9.2")
-    testImplementation("org.mockito:mockito-core:5.2.0")
-    testImplementation("org.mockito:mockito-junit-jupiter:5.2.0")
+    // JDK 21 的测试字节码需要支持 class file 65 的 Byte Buddy。
+    testImplementation("org.mockito:mockito-core:5.11.0")
+    testImplementation("org.mockito:mockito-junit-jupiter:5.11.0")
     testImplementation("org.assertj:assertj-core:3.24.2")
 
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
@@ -120,6 +133,17 @@ tasks {
     withType<JavaCompile> {
         sourceCompatibility = javaVersion
         targetCompatibility = javaVersion
+    }
+
+    jar {
+        // 等待 included build 产出 core JAR，CopySpec 跟踪归档输入。
+        dependsOn(coreJar)
+        from(zipTree(coreJar.elements.map { it.single().asFile })) {
+            include("dev/dong4j/zeka/stack/idea/plugin/common/javadoc/**/*.class", "prompts/javadoc-*.txt")
+            includeEmptyDirs = false
+        }
+        isPreserveFileTimestamps = false
+        isReproducibleFileOrder = true
     }
 
     signPlugin {
@@ -160,6 +184,8 @@ tasks {
 
     test {
         useJUnitPlatform()
+        // 成员测试由 Gradle 直接发现，避免聚合套件在定向运行时被筛成空套件。
+        exclude("**/AllTests.class")
     }
 
     // 本地开发：构建并复制 intelli-ai-engine 插件到 sandbox
